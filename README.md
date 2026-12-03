@@ -64,6 +64,30 @@ python3 scripts/install-plan-drift.py --scan --scan-root ~/code --scan-root ~/wo
 
 Scan mode installs only into repos with an `origin` remote and a code stack marker (`package.json`, `pyproject.toml`, or `requirements*.txt`). Dirty repos are reported as pending and retried next run; stale checker copies are listed, never silently rewritten. Every install is one local commit with its hash in the report — veto is one revert. Schedule it weekly (cron/systemd examples in `docs/fleet-scanner.md`). The scanner never pushes.
 
+## Prepare a repair candidate
+
+The separate [repair runner](repair_candidate.py) applies a supplied code fix or
+generates an exact npm dependency upgrade in a disposable clone. Commit a plan
+first (see [the design](plans/repair-candidates.plan.md)), then run:
+
+```bash
+python3 repair_candidate.py --repo APP --base FULL_COMMIT_SHA \
+  --plan plans/current.plan.md --output ./candidate patch ./fix.patch
+
+python3 repair_candidate.py --repo APP --base FULL_COMMIT_SHA \
+  --plan plans/current.plan.md --output ./candidate npm is-number 7.0.0 \
+  --npm-cache ~/.npm
+```
+
+npm requires a populated cache, a v2/v3 lockfile, and an existing direct
+dependency. Allow both the manifest and lockfile in your committed plan.
+Other ecosystems can use the patch path for an externally generated update.
+
+The output is a candidate patch and a hash-bound receipt. The original repo
+stays unchanged. The runner does not write a fix from a prompt, execute
+repository tests, or push or deploy. Run your trusted tests against the exact
+candidate before promoting it.
+
 ## What it catches
 
 | Finding | Level | Meaning |
