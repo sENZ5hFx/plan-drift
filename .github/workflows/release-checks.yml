@@ -16,7 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # Fetch the advertised event ref, then prove the exact event commit.
+          ref: ${{ github.ref }}
           persist-credentials: false
+      - name: Verify the exact event commit
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
