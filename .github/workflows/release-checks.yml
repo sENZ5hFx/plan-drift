@@ -14,13 +14,23 @@ jobs:
       matrix:
         python: ['3.10', '3.12']
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Fetch the advertised event ref, then prove the exact event commit.
-          ref: ${{ github.ref }}
-          persist-credentials: false
-      - name: Verify the exact event commit
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Check out the exact public event commit
+        shell: bash
+        run: |
+          if [[ "$GITHUB_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            format=sha256
+          elif [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            format=sha1
+          else
+            echo "Unsupported commit object ID" >&2
+            exit 1
+          fi
+          git init --object-format="$format"
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
