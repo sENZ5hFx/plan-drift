@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="description" content="Queue patches, dependency bumps and product ideas. Check every change against the plan. Ship with evidence.">
+<title>Plan Drift • Fix it. Ship what checks out.</title>
+<style>
+:root{color-scheme:dark;--bg:#110f1e;--paper:#1a172b;--lift:#211d36;--text:#f8f4ff;--muted:#c0b7d3;--line:#403550;--accent:#eddbff;--accent-ink:#25163a;--warm:#ffccab;--cool:#c9caff;--rose:#ffb4cf;--sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html{scroll-padding:6rem}body{margin:0;font:1rem/1.55 var(--sans);color:var(--text);background:radial-gradient(ellipse 42rem 29rem at 75% 9%,#39214c 0%,transparent 94%),var(--bg);overflow-wrap:anywhere}
+.wrap{width:min(76rem,calc(100% - 3rem));margin-inline:auto}a{color:var(--accent);text-underline-offset:.2em}button,input{font:inherit}a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--warm);outline-offset:4px}.skip{position:absolute;top:.55rem;left:1rem;z-index:3;padding:.5rem;color:var(--accent-ink);background:var(--accent);transform:translateY(-150%)}.skip:focus{transform:translateY(0)}
+header{border-bottom:1px solid var(--line);background:#110f1e}header .wrap{min-height:4.5rem;display:flex;gap:1.2rem;align-items:center;justify-content:space-between}nav{display:flex;align-items:center;gap:clamp(.65rem,2.2vw,1.8rem)}nav a,.mark{text-decoration:none;color:var(--text);font-weight:650}nav a{font-size:.86rem;color:var(--muted)}nav a:hover{color:var(--text)}.mark{display:flex;gap:.65rem;align-items:center;white-space:nowrap}.spark{display:inline-grid;place-items:center;width:2rem;height:2rem;border-radius:.55rem;background:var(--accent);color:var(--accent-ink);font:900 1.25rem/1 var(--mono)}
+.hero{padding-block:clamp(3rem,8vw,7.5rem) clamp(3rem,7vw,6rem);display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:clamp(1.6rem,5vw,6rem)}.eyebrow,.index,.chip{font:650 .72rem/1.25 var(--mono);letter-spacing:.10em;text-transform:uppercase;color:var(--cool)}.eyebrow{margin:0 0 1rem}.hero h1,h2,h3,p{margin-top:0}.hero h1{font-size:clamp(3rem,7.5vw,7.35rem);line-height:.94;letter-spacing:-.087em;margin:0 0 1.35rem}.hero h1 span{display:block;color:var(--accent)}.lede,.sub,.muted,.meta,.footnote{color:var(--muted)}.lede{font-size:clamp(1rem,2vw,1.25rem);max-width:34rem;margin-bottom:1.6rem}.actions{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center}.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;border:1px solid transparent;border-radius:.7rem;padding:.73rem 1rem;min-height:2.75rem;background:var(--accent);color:var(--accent-ink);font-weight:750;text-decoration:none;letter-spacing:-.03em;cursor:pointer}.btn:disabled{opacity:.62;cursor:default}.btn.ghost{background:transparent;border-color:#635572;color:var(--text)}.btn:not(:disabled):hover{filter:brightness(1.16)}.meta,.footnote{font-size:.86rem}.hero .meta{margin:.95rem 0 0}
+.proof{position:relative;margin:0 0 0 .4rem;border:1px solid #716184;border-radius:1.15rem;background:linear-gradient(145deg,#2b2043,#1e192e);box-shadow:0 22px 80px #0d081a91;padding:clamp(.95rem,3vw,1.7rem)}.proof:before{position:absolute;inset:.45rem auto .45rem -.5rem;width:1px;content:"";background:#977eb2}.proof-top,.section-head,.console-head,.console-footer{display:flex;justify-content:space-between;align-items:center;gap:.8rem}.proof-top{padding-bottom:.9rem;border-bottom:1px solid var(--line)}.proof-top .index{margin:0}.proof strong{color:var(--text)}.proof ol{padding:0;margin:0;list-style:none}.proof li{display:grid;grid-template-columns:1fr auto;gap:.5rem;padding:.74rem 0;border-bottom:1px solid var(--line);font-size:.87rem}.proof figcaption{margin-top:.85rem;color:var(--muted);font-size:.83rem}
+section.band{border-top:1px solid var(--line);padding-block:clamp(2.8rem,6vw,5.5rem)}h2{font-size:clamp(2.15rem,5.2vw,4.15rem);line-height:1;letter-spacing:-.068em;margin-bottom:.65rem}h3{line-height:1.2;letter-spacing:-.035em;margin-bottom:.48rem}.sub{max-width:42rem;margin-bottom:1.45rem}.section-head>div{max-width:45rem}
+.console{border:1px solid #625477;border-radius:1.15rem;background:var(--paper);overflow:hidden}.console-head,.console-footer{padding:1rem clamp(.9rem,3vw,1.5rem);background:var(--lift)}.console-head h3{margin:0}.console-body{display:grid;grid-template-columns:1fr 1.1fr}.controls,.results{padding:1.05rem clamp(.9rem,3vw,1.5rem);min-width:0}.results{border-left:1px solid var(--line)}fieldset{border:0;padding:0;margin:0;min-width:0}legend{font-weight:750;padding:0;margin-bottom:.65rem}.choices{display:grid;gap:.5rem}.choice{display:flex;align-items:flex-start;gap:.65rem;cursor:pointer;background:#211c32;border:1px solid var(--line);border-radius:.65rem;padding:.52rem .65rem}.choice:hover{border-color:#a78cbb}.choice input{accent-color:#cbb5ed;flex:0 0 auto;appearance:auto;width:1.12rem;height:1.12rem;margin:.13rem 0 0}.choice strong,.choice small{display:block}.choice small{font-size:.8rem;color:var(--muted)}.console-footer .meta{margin:0}.results ol{list-style:none;padding:0;margin:0}.results li{display:grid;grid-template-columns:1fr auto;gap:.2rem .7rem;padding:.63rem 0;border-bottom:1px solid var(--line)}.results li:last-child{border-bottom:0}.results li small{grid-column:1/-1;color:var(--muted)}.chip{display:inline-block;align-self:start;text-align:center;letter-spacing:.06em;border:1px solid #6c5d84;padding:.29em .55em;border-radius:.35rem;white-space:nowrap;color:var(--cool);background:#28243e}.chip[data-tone="warm"]{color:var(--warm);border-color:#98654c;background:#352421}.chip[data-tone="rose"]{color:var(--rose);border-color:#925875;background:#382138}.chip[data-tone="muted"]{color:#ddd4eb;border-color:#6c627b;background:#30293c}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.85rem}.card{padding:1.2rem;border:1px solid var(--line);border-radius:.8rem;background:var(--paper)}.card p:last-child{margin-bottom:0}.card .index{margin-bottom:.65rem}.card p,.card ul{color:var(--muted)}.card ul{padding-left:1.15rem}.price-card{display:flex;flex-direction:column;gap:.15rem}.price-card h3{margin-bottom:.15rem}.price-card .actions{margin-top:auto}.price-card .cost{margin:.35rem 0 .2rem;font-size:2.4rem;line-height:1.1;letter-spacing:-.08em;color:var(--text);font-weight:800}.cost small{font-size:.87rem;font-weight:550;letter-spacing:0}.annual{font-size:.93rem;margin-bottom:.65rem}.price-card.featured{border-color:#ad83c9;background:linear-gradient(155deg,#322142,var(--paper))}.price-card.proposed{border-style:dashed}.footnote{margin:.85rem 0 0}.receipt{margin-top:1rem}.receipt-fields{display:flex;flex-wrap:wrap;gap:.7rem 1.1rem;margin:.9rem 0}.receipt-fields label{display:grid;gap:.32rem;font-weight:650;min-width:0}.receipt-fields input{max-width:100%;padding:.3rem 0;color:var(--muted);font-size:.87rem}.receipt-fields input::file-selector-button{background:var(--lift);border:1px solid #635572;color:var(--text);border-radius:.35rem;padding:.25rem .35rem;cursor:pointer}.receipt output{display:block;margin-top:.6rem;color:var(--warm);font-size:.9rem}.receipt output:empty{display:none}.faq details{border-bottom:1px solid var(--line);padding:.85rem 0}.faq summary{cursor:pointer;font-weight:720}.faq details p{margin:.55rem 0 0;color:var(--muted);max-width:46rem}
+footer{border-top:1px solid var(--line);padding:2rem 0;color:var(--muted);font-size:.85rem}.footer-row{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}.footer-row p{margin:0}
+@media(max-width:780px){.hero,.console-body,.grid{grid-template-columns:1fr}.results{border-left:0;border-top:1px solid var(--line)}.hero h1{font-size:clamp(3rem,12vw,6rem)}.proof{margin:.2rem 0 0}.section-head{display:block}.grid{gap:.68rem}}
+@media(max-width:400px){.wrap{width:calc(100% - 1.5rem)}header .wrap{gap:.4rem}nav{gap:.5rem}nav a{font-size:.78rem}.mark{font-size:.9rem;gap:.35rem}.spark{width:1.6rem;height:1.6rem}.console-head,.console-footer{flex-wrap:wrap}.receipt-fields input{width:100%}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap">
+  <a href="#top" class="mark" aria-label="Plan Drift home"><span class="spark" aria-hidden="true">↳</span> Plan Drift</a>
+  <nav aria-label="Main navigation"><a href="#workbench">Workbench</a><a href="#tools">Tools</a><a href="#pricing">Pricing</a></nav>
+</div></header>
+<main id="main">
+<div id="top" class="wrap hero">
+  <div>
+    <p class="eyebrow">The local repair workbench</p>
+    <h1>Fix it. <span>Ship what<br> checks out.</span></h1>
+    <p class="lede">Turn a pile of fixes into one run. See what changed, what passed, and what needs a human.</p>
+    <div class="actions"><a class="btn" href="#workbench">Try a batch <span aria-hidden="true">↘</span></a><a class="btn ghost" href="#tools">See the tools</a></div>
+    <p class="meta">Your repo stays yours. No account needed for this demo.</p>
+  </div>
+  <figure class="proof">
+    <div class="proof-top"><strong>Friday cleanup</strong><span class="chip">Sample receipt</span></div>
+    <ol>
+      <li><span>01 · Patch checkout copy</span><span class="chip">In scope</span></li>
+      <li><span>02 · Bump npm dependency</span><span class="chip" data-tone="rose">Blocked</span></li>
+      <li><span>03 · Queue dependent patch</span><span class="chip" data-tone="muted">Skipped</span></li>
+      <li><span>04 · Explore a product idea</span><span class="chip">Drafted</span></li>
+    </ol>
+    <figcaption>One batch. Different outcomes. Each gets a reason.</figcaption>
+  </figure>
+</div>
+
+<section class="band" id="workbench" aria-labelledby="workbench-title">
+  <div class="wrap">
+    <p class="eyebrow">01 · Run the whole list</p>
+    <h2 id="workbench-title">Make a batch.</h2>
+    <p class="sub">Mix a code patch, an npm bump, and an idea worth testing. Put dependent jobs in order and let independent work keep moving.</p>
+    <div class="console">
+      <div class="console-head"><h3>Sample workbench</h3><span class="chip" data-tone="muted">Simulated · no repo writes</span></div>
+      <div class="console-body">
+        <div class="controls">
+          <fieldset><legend>Pick the work</legend>
+            <div class="choices">
+              <label class="choice"><input type="checkbox" data-job="patch" checked><span><strong>Patch checkout copy</strong><small>Use a supplied patch</small></span></label>
+              <label class="choice"><input type="checkbox" data-job="npm" checked><span><strong>Bump npm dependency</strong><small>Use an exact version</small></span></label>
+              <label class="choice"><input type="checkbox" data-job="followup" checked><span><strong>Queue dependent patch</strong><small>Runs only after the npm bump</small></span></label>
+              <label class="choice"><input type="checkbox" data-job="idea" checked><span><strong>Explore a product idea</strong><small>Draft a small experiment</small></span></label>
+              <label class="choice"><input type="checkbox" data-job="merge" checked><span><strong>Check local merge evidence</strong><small>Depends on the checkout patch</small></span></label>
+              <label class="choice"><input type="checkbox" id="scope-stop" checked><span><strong>Simulate a scope violation</strong><small>See how a stopped job affects the batch</small></span></label>
+            </div>
+          </fieldset>
+        </div>
+        <div class="results"><h3>Batch receipt</h3><p class="meta" id="batch-summary" role="status" aria-live="polite">Choose your work, then run the sample.</p><ol id="batch-results" aria-label="Sample job results"></ol></div>
+      </div>
+      <div class="console-footer"><div class="actions"><button class="btn" id="run-batch" type="button">Run sample batch</button><button class="btn ghost" id="reset-batch" type="button">Reset</button></div><p class="meta">The sample runs here, not on your code.</p></div>
+      <noscript><p class="card">Enable JavaScript to run the sample and check receipt files. Pricing and tool descriptions are still available below.</p></noscript>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="tools" aria-labelledby="tools-title"><div class="wrap">
+  <p class="eyebrow">02 · Work in your repo, not in this page</p>
+  <h2 id="tools-title">Fast work. Clear boundaries.</h2>
+  <p class="sub">The local tools check actual changes against a committed plan and leave a receipt. A scope pass gives you something to review; tests and approval still decide what ships. <a href="https://github.com/sENZ5hFx/plan-drift/pull/1">Follow the local workbench review.</a></p>
+  <div class="grid">
+    <article class="card"><p class="index">01 / Repair</p><h3>Fix what’s broken.</h3><p>Bring a patch or an exact npm version. Put several jobs in one batch, each with its own scope and outcome.</p></article>
+    <article class="card"><p class="index">02 / Explore</p><h3>Sketch the next thing.</h3><p>Start with a goal and a rough edge. Get draft ideas with a small test and a clear reason to drop each one if it doesn’t help.</p></article>
+    <article class="card"><p class="index">03 / Promote</p><h3>Make the merge earn it.</h3><p>The local promotion tool checks scope and independently signed test evidence for the exact change. You choose whether to move the local branch. It doesn’t push.</p></article>
+  </div>
+  <div class="card receipt">
+    <h3 id="receipt-title">Does this patch match its receipt?</h3>
+    <p>Check a local patch against its SHA-256 receipt. Files stay in this browser. A match confirms the bytes, not who produced them or whether tests passed.</p>
+    <form id="receipt-check" aria-labelledby="receipt-title">
+      <div class="receipt-fields">
+        <label>Receipt JSON<input name="receipt" type="file" accept=".json,application/json" required></label>
+        <label>Candidate patch<input name="patch" type="file" accept=".patch,.diff" required></label>
+      </div>
+      <button class="btn ghost" type="submit" disabled>Check patch hash</button>
+      <output id="receipt-result" role="status" aria-live="polite"></output>
+    </form>
+  </div>
+</div></section>
+
+<section class="band" id="pricing" aria-labelledby="pricing-title"><div class="wrap">
+  <p class="eyebrow">03 · Pricing</p>
+  <h2 id="pricing-title">Start solo. Bring the team later.</h2>
+  <p class="sub">The tools run on your machine. These are license options, not hosted runner or AI usage subscriptions.</p>
+  <div class="grid">
+    <article class="card price-card">
+      <p class="index">Solo</p><h3>Build on your own.</h3><p class="cost">$0 <small>forever</small></p>
+      <p>For individual builders, your own projects, and eligible public open-source repos under the license grant.</p>
+      <div class="actions"><a class="btn ghost" href="https://github.com/sENZ5hFx/plan-drift/releases/tag/v0.1.0">Get the checker</a></div>
+    </article>
+    <article class="card price-card featured">
+      <p class="index">Founding team · published offer</p><h3>Get in early.</h3><p class="cost">$49 <small>/ month per team</small></p>
+      <p class="annual">or <a href="https://buy.stripe.com/fZu4gz2OOazd4m3biI8N201" data-cta="stripe-founding-annual">$490/year</a> · two months free</p>
+      <ul><li>Commercial license, up to 10 developers, unlimited repositories.</li><li>Founding price locked for 12 months. Beta updates and async install help (two-business-day target).</li><li>14-day trial; 30-day money-back guarantee. Cancel in the billing portal.</li></ul>
+      <div class="actions"><a class="btn" href="https://buy.stripe.com/9B66oH2OOazdf0HcmM8N200" data-cta="stripe-founding-monthly">Start the 14-day trial</a></div>
+    </article>
+    <article class="card price-card proposed">
+      <p class="index">Team · proposed next cohort</p><h3>One price. One team.</h3><p class="cost">$79 <small>/ month per team</small></p>
+      <p class="annual">Proposed $790/year · up to 10 developers</p><p>A flat team license for the local workbench. Preview pricing only; no checkout or change to existing plans.</p>
+    </article>
+  </div>
+  <p class="footnote">The live offer sets the founding window at 25 teams or 90 days, whichever comes first. This preview does not change the published offer or any subscription.</p>
+</div></section>
+
+<section class="band faq" aria-labelledby="faq-title"><div class="wrap">
+  <p class="eyebrow">Worth knowing</p><h2 id="faq-title">A receipt, not a victory lap.</h2>
+  <details><summary>What does a scope pass actually mean?</summary><p>The diff stayed within the files and line budgets in the committed plan. It’s not a claim about production behavior, test results, or security.</p></details>
+  <details><summary>Can this page run or merge my code?</summary><p>The browser demo uses simulated jobs. The actual tools are local and run on demand. A local branch update needs separate signed evidence and an explicit apply; there is no hosted runner here.</p></details>
+  <details><summary>Do ideas turn into code automatically?</summary><p>Ideas are drafts with a way to test them. You can use one to write a plan; the draft itself authorizes no edits or merge.</p></details>
+  <details><summary>What happens to my files in the receipt checker?</summary><p>The browser reads and hashes them locally. It does not upload the files, request repo access, or write to a repo.</p></details>
+</div></section>
+</main>
+<footer><div class="wrap footer-row"><p>Plan Drift · Preview · <a href="mailto:heyhaleybird@gmail.com">Haley Bird</a></p><p>BUSL-1.1 · Converts to Apache 2.0 on 2030-12-02.</p></div></footer>
+<script>
+"use strict";
+const SAMPLE_JOBS = [
+  {id:"patch", title:"Patch checkout copy", requires:[], status:"In scope", tone:"cool", detail:"Sample patch has two edits in its approved files. Behavior not tested."},
+  {id:"npm", title:"Bump npm dependency", requires:[], status:"In scope", tone:"cool", detail:"Sample npm manifest and lockfile are in scope. Behavior not tested."},
+  {id:"followup", title:"Queue dependent patch", requires:["npm"], status:"In scope", tone:"cool", detail:"The prerequisite passed. This patch has its own base; it does not silently rebase."},
+  {id:"idea", title:"Explore a product idea", requires:[], status:"Drafted", tone:"cool", detail:"Try placing last-run failures first. Test whether people spot the first blocker faster."},
+  {id:"merge", title:"Check local merge evidence", requires:["patch"], status:"Needs approval", tone:"warm", detail:"Waiting for independent signed test evidence and an explicit local apply."}
+];
+function simulateBatch(selectedIds, stopOnScope) {
+  const chosen = new Set(selectedIds);
+  const results = new Map();
+  for (const job of SAMPLE_JOBS) {
+    if (!chosen.has(job.id)) continue;
+    const unmet = job.requires.find(id => results.get(id)?.status !== "In scope");
+    const sample = unmet
+      ? {...job, status:"Skipped", tone:"muted", detail:"Prerequisite did not pass or was not selected: " + SAMPLE_JOBS.find(j => j.id === unmet).title + "."}
+      : stopOnScope && job.id === "npm"
+        ? {...job, status:"Blocked", tone:"rose", detail:"The sample lockfile exceeded its committed line budget."}
+        : {...job};
+    results.set(job.id, sample);
+  }
+  return [...results.values()];
+}
+async function checkReceipt(receipt, patch, subtle) {
+  if (!receipt || !patch) throw new Error("Choose both files.");
+  if (receipt.size > 1048576 || patch.size > 16777216) throw new Error("Choose a receipt no larger than 1 MiB and a patch no larger than 16 MiB.");
+  if (!subtle) throw new Error("Open this page in a browser context that supports Web Crypto, such as HTTPS.");
+  let data;
+  try { data = JSON.parse(await receipt.text()); }
+  catch { throw new Error("This receipt is not valid JSON."); }
+  if (data?.schema_version !== 1 || typeof data.patch_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(data.patch_sha256)) throw new Error("This receipt does not contain a valid Plan Drift patch hash.");
+  const bytes = await subtle.digest("SHA-256", await patch.arrayBuffer());
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("") === data.patch_sha256;
+}
+function init() {
+  const q = s => document.querySelector(s);
+  const pick = [...document.querySelectorAll("[data-job]")];
+  const scope = q("#scope-stop");
+  const list = q("#batch-results");
+  const summary = q("#batch-summary");
+  q("#run-batch").addEventListener("click", () => {
+    const rows = simulateBatch(pick.filter(input => input.checked).map(input => input.dataset.job), scope.checked);
+    list.replaceChildren();
+    for (const row of rows) {
+      const li = document.createElement("li"), label = document.createElement("strong");
+      const status = document.createElement("span"), detail = document.createElement("small");
+      label.textContent = row.title;
+      status.className = "chip";
+      status.dataset.tone = row.tone;
+      status.textContent = row.status;
+      detail.textContent = row.detail;
+      li.append(label, status, detail);
+      list.append(li);
+    }
+    summary.textContent = rows.length ? "Simulated results: " + rows.length + " jobs. " +
+      ["In scope", "Blocked", "Skipped", "Drafted", "Needs approval"].map(s => [s, rows.filter(r => r.status === s).length]).filter(([,n]) => n).map(([s,n]) => n + " " + s.toLowerCase()).join(" · ") + "."
+      : "Pick at least one job to run.";
+  });
+  q("#reset-batch").addEventListener("click", () => {
+    for (const choice of [...pick, scope]) choice.checked = choice.defaultChecked;
+    list.replaceChildren();
+    summary.textContent = "Sample reset. Choose your work, then run the sample.";
+  });
+  const form = q("#receipt-check"), output = q("#receipt-result"), button = form.querySelector("button");
+  button.disabled = false;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    button.disabled = true;
+    output.textContent = "Checking…";
+    try {
+      const matched = await checkReceipt(form.elements.namedItem("receipt").files[0], form.elements.namedItem("patch").files[0], globalThis.crypto?.subtle);
+      output.textContent = matched ? "Match. The patch bytes match this receipt." : "Mismatch. This patch does not match the receipt.";
+    } catch (error) { output.textContent = error.message || "Unable to check this patch."; }
+    finally { button.disabled = false; }
+  });
+}
+init();
+</script>
+</body>
+</html>

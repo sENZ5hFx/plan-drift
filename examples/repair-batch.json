@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "jobs": [
+    {
+      "id": "idea",
+      "kind": "idea",
+      "goal": "Make checkout quicker for returning customers",
+      "friction": "Returning customers re-enter the same choices again",
+      "workflow": "A customer manually chooses delivery and pickup preferences on every visit"
+    }
+  ]
+}
