@@ -1,0 +1,23 @@
+#!/bin/sh
+# Pre-commit hook: block staged changes that violate plans/current.plan.md.
+# No-op (exit 0) when no plan exists, so it never blocks unrelated work.
+# Install: cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+
+TOPLEVEL=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  echo "plan-drift: not inside a git repository" >&2
+  exit 1
+}
+
+if [ ! -f "$TOPLEVEL/plans/current.plan.md" ]; then
+  exit 0
+fi
+
+if [ ! -f "$TOPLEVEL/plan_drift.py" ]; then
+  echo "plan-drift: plan_drift.py not found at repository top level" >&2
+  exit 1
+fi
+
+python3 "$TOPLEVEL/plan_drift.py" \
+  --plan "$TOPLEVEL/plans/current.plan.md" \
+  --repo "$TOPLEVEL" --base HEAD --staged
+exit $?

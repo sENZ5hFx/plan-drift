@@ -1,0 +1,28 @@
+---
+description: Every plan must end with a plan-manifest block that lists files, line budgets and edit strategy
+alwaysApply: true
+---
+
+# Plan manifest
+
+When you write a plan, finish it with exactly one fenced block labelled `plan-manifest`.
+
+The block must be valid JSON with this shape:
+
+- `edits`: one object per existing file you will change, with `file`, `max_changed_lines`
+
+  (your honest upper bound for added plus removed lines) and `strategy`
+
+  (`patch` for targeted edits, `rewrite` only when most of the file must change, `delete` to remove it).
+
+- `new_files`: glob patterns for files you will create.
+
+- `max_total_changed_lines`: an upper bound for the whole change.
+
+Rules while building from an approved plan:
+
+1. Edit only the files listed in `edits` or matching `new_files`.
+
+2. Prefer small targeted replacements. Do not rename, reorder or reformat code the plan does not mention.
+
+3. If the work needs a file or a budget the plan does not allow, stop and ask for a revised plan.
