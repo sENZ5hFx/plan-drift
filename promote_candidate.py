@@ -35,9 +35,11 @@ def env_for(home: Path) -> dict[str, str]:
             "XDG_CONFIG_HOME": str(home), "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_CONFIG_GLOBAL": os.devnull, "GIT_ATTR_NOSYSTEM": "1",
             "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PROMPT": "0",
-            "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "core.hooksPath",
+            "GIT_CONFIG_COUNT": "3", "GIT_OPTIONAL_LOCKS": "0",
+            "GIT_CONFIG_KEY_0": "core.hooksPath",
             "GIT_CONFIG_VALUE_0": os.devnull, "GIT_CONFIG_KEY_1": "protocol.allow",
-            "GIT_CONFIG_VALUE_1": "never", "GIT_ALLOW_PROTOCOL": "file"}
+            "GIT_CONFIG_VALUE_1": "never", "GIT_ALLOW_PROTOCOL": "file",
+            "GIT_CONFIG_KEY_2": "core.fsmonitor", "GIT_CONFIG_VALUE_2": "false"}
 
 
 def git(path: Path, env: dict[str, str], *args: str) -> str:

@@ -93,6 +93,21 @@ class BatchTest(unittest.TestCase):
         self.assertEqual(json.loads(response)["status"], "promoted")
         self.assertEqual(self.fixture.git("rev-parse", "release").decode().strip(), candidate)
 
+    def test_source_filters_are_refused_without_running_repo_code(self):
+        self.fixture.git("config", "filter.configured.required", "true")
+        result = self.run_batch([self.replace()])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("source Git filters", json.loads(result.stdout)["jobs"][0]["reason"])
+        self.assertFalse((self.out / "fix").exists())
+
+    def test_git_fsmonitor_override(self):
+        from promote_candidate import env_for
+        self.fixture.git("config", "core.fsmonitor", "true")
+        env = env_for(self.root)
+        r = subprocess.check_output(["git", "config", "--get", "core.fsmonitor"],
+                                    cwd=self.repo, env=env)
+        self.assertEqual(r, b"false\n")
+
     def test_dry_run_and_cycle_never_write(self):
         r = self.run_batch([self.idea("two", after=["one"]), self.idea("one")], "--dry-run")
         self.assertEqual(json.loads(r.stdout)["waves"], [["one"], ["two"]])

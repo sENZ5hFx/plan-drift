@@ -41,6 +41,24 @@ def identity(path, env):
     return invoke(["git", "rev-parse", "--verify", "HEAD"], path, env).decode().strip()
 
 
+def source_clean(repo, env):
+    # Git can run a configured clean/process filter while scanning a worktree.
+    # Read only names: never expose command text in an error or receipt.
+    try:
+        config = subprocess.run(
+            ["git", "config", "--name-only", "--get-regexp", r"^filter\."],
+            cwd=repo, env=env, capture_output=True, timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Refused("could not verify source Git filter settings") from e
+    if config.returncode == 0:
+        raise Refused("source Git filters require a separately prepared filter-free checkout")
+    if config.returncode != 1:
+        raise Refused("could not verify source Git filter settings")
+    return not invoke(["git", "status", "--porcelain", "--untracked-files=all",
+                       "--ignore-submodules=dirty"], repo, env)
+
+
 def object_at(path):
     if path.is_symlink() or not path.is_file():
         raise Refused(f"expected a regular file: {path.name}")
@@ -149,10 +167,14 @@ def build(args):
         env = {"PATH": os.defpath if "PATH" not in os.environ else os.environ["PATH"],
                "HOME": str(root), "XDG_CONFIG_HOME": str(root), "LC_ALL": "C",
                "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-               "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1"}
+               "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1",
+               "GIT_OPTIONAL_LOCKS": "0", "GIT_ALLOW_PROTOCOL": "file",
+               "GIT_ATTR_NOSYSTEM": "1", "GIT_CONFIG_COUNT": "2",
+               "GIT_CONFIG_KEY_0": "core.fsmonitor", "GIT_CONFIG_VALUE_0": "false",
+               "GIT_CONFIG_KEY_1": "core.hooksPath", "GIT_CONFIG_VALUE_1": os.devnull}
         if identity(repo, env) != args.base:
             raise Refused("source HEAD does not match the approved base")
-        if invoke(["git", "status", "--porcelain", "--untracked-files=all"], repo, env):
+        if not source_clean(repo, env):
             raise Refused("source worktree is dirty")
         plan = invoke(["git", "show", f"{args.base}:{plan_path}"], repo, env)
         approved = root / "approved.plan.md"
@@ -188,9 +210,7 @@ def build(args):
                                     "--staged", "--json"], root, env))
         patch = invoke(["git", "diff", "--cached", "--binary", "--no-renames",
                         "--full-index", "--no-ext-diff", "--no-textconv", args.base], work, env)
-        if identity(repo, env) != args.base or invoke(
-            ["git", "status", "--porcelain", "--untracked-files=all"], repo, env
-        ):
+        if identity(repo, env) != args.base or not source_clean(repo, env):
             raise Refused("source changed during the build")
         receipt = {"schema_version": 1, "kind": args.kind, "base": args.base,
                    "plan": plan_path, "plan_sha256": digest(plan), "patch_sha256": digest(patch),
@@ -221,7 +241,7 @@ def main():
     args = parser.parse_args()
     try:
         build(args)
-    except (OSError, ValueError, TypeError, AttributeError, Refused) as e:
+    except (OSError, ValueError, TypeError, AttributeError, subprocess.TimeoutExpired, Refused) as e:
         print(f"repair_candidate: {e}", file=sys.stderr)
         return 1
     print("Candidate prepared. Behavioral tests and release verification were not run.")
