@@ -17,7 +17,9 @@ TASK_ID = re.compile(r"[a-z][a-z0-9-]{0,47}\Z")
 IDEA = {"goal", "friction", "workflow"}
 SOURCE = {"repo", "base", "plan"}
 TASK_FIELDS = {"idea": IDEA, "patch": SOURCE | {"patch"}, "npm": SOURCE | {"package", "version"},
-               "replace": SOURCE | {"file", "old_text", "new_text"}}
+               "replace": SOURCE | {"file", "old_text", "new_text"},
+               "npm-sync": SOURCE, "env-guard": SOURCE | {"file"}}
+SUCCESS = {"ready_for_review", "idea_draft", "already_in_sync"}
 COMMON = {"id", "kind", "after"}
 
 
@@ -83,11 +85,17 @@ def preflight(spec, root, output, cache):
                 normalized["patch"] = patch
             elif kind == "replace":
                 repair.replacement_spec(row["file"], row["old_text"], row["new_text"])
+            elif kind == "env-guard":
+                if not isinstance(row["file"], str) or not row["file"].endswith(".py"):
+                    raise ValueError(f"{key}: env-guard needs a new Python path")
             else:
-                if (cache is None or not cache.is_dir() or
-                        not isinstance(row["package"], str) or not repair.PACKAGE.fullmatch(row["package"]) or
-                        not isinstance(row["version"], str) or not repair.VERSION.fullmatch(row["version"])):
-                    raise ValueError(f"{key}: npm requires a cache, a package, and an exact version")
+                if cache is None or not cache.is_dir():
+                    raise ValueError(f"{key}: npm requires a usable cache")
+                if kind == "npm" and (
+                    not isinstance(row["package"], str) or not repair.PACKAGE.fullmatch(row["package"]) or
+                    not isinstance(row["version"], str) or not repair.VERSION.fullmatch(row["version"])
+                ):
+                    raise ValueError(f"{key}: npm update requires a package and exact version")
                 normalized["npm_cache"] = cache
         parsed[key] = normalized
     if any(p not in parsed for row in parsed.values() for p in row["after"]):
@@ -111,8 +119,8 @@ def run_job(row, out):
             (out / key).mkdir(mode=0o700)
             (out / key / "ideas.json").write_text(json.dumps(idea, indent=2) + "\n", encoding="utf-8")
             return dict(result, status="idea_draft", artifact=f"{key}/ideas.json")
-        repair.build(SimpleNamespace(**row, output=out / key))
-        return dict(result, status="ready_for_review", artifact=f"{key}/receipt.json")
+        status = repair.build(SimpleNamespace(**row, output=out / key))
+        return dict(result, status=status, artifact=f"{key}/receipt.json")
     except (repair.Refused, OSError, ValueError, TypeError, AttributeError) as e:
         return dict(result, status="needs_attention", reason=str(e)[:1800])
 
@@ -148,7 +156,7 @@ def main():
                 for key in wave:
                     row = jobs[key]
                     blocked = [dep for dep in row["after"] if results[dep]["status"]
-                               not in {"ready_for_review", "idea_draft"}]
+                               not in SUCCESS]
                     if blocked:
                         results[key] = {"id": key, "kind": row["kind"], "status": "skipped",
                                         "after": row["after"], "blocked_by": blocked}
@@ -156,7 +164,7 @@ def main():
                         pending[key] = pool.submit(run_job, row, output)
                 for key, task in pending.items():
                     results[key] = task.result()
-        good = all(x["status"] in {"ready_for_review", "idea_draft"} for x in results.values())
+        good = all(x["status"] in SUCCESS for x in results.values())
         summary = {"schema_version": 1, "status": "complete" if good else "needs_attention",
                    "behavioral_tests": "not_run", "jobs": [results[k] for k in jobs]}
         payload = json.dumps(summary, indent=2) + "\n"
