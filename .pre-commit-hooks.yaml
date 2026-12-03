@@ -1,0 +1,8 @@
+- id: plan-drift
+  name: Plan Drift approved-plan check
+  description: Check the staged diff against the plan committed at HEAD.
+  entry: plan-drift --plan-auto --base HEAD --staged
+  language: python
+  pass_filenames: false
+  always_run: true
+  stages: [pre-commit]

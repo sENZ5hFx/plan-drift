@@ -1,11 +1,8 @@
-# Plan-Drift Homebrew formula.
-# At release: publish the v0.2.0 tarball, then fill in sha256 with
-#   shasum -a 256 plan-drift-0.2.0.tar.gz
+# Plan-Drift Homebrew formula (verified GitHub release ZIP).
 class PlanDrift < Formula
   desc "Check AI agent diffs against the approved plan"
   homepage "https://github.com/sENZ5hFx/plan-drift"
-  url "https://github.com/sENZ5hFx/plan-drift/archive/refs/tags/v0.2.0.tar.gz"
-  # 9b0117d3624b2e334683c0eca94107b0c6e4b8fa01b3d1bfb0ece2eeae1748da: replace with the release tarball checksum.
+  url "https://github.com/sENZ5hFx/plan-drift/releases/download/v0.2.0/plan-drift-0.2.0.zip"
   sha256 "9b0117d3624b2e334683c0eca94107b0c6e4b8fa01b3d1bfb0ece2eeae1748da"
   license "BUSL-1.1"
 

@@ -24,7 +24,8 @@ Usage:
 
 Exit codes: 0 = every repo installed or already current (hook verified);
 1 = some repo pending-dirty, conflicting, stale, or installed without a
-verified hook; 2 = scan/install error.
+verified hook; 2 = scan/install error. With --no-commit on a fresh repo,
+review and commit the scaffold, then rerun the installer to activate the hook.
 
 --allow-dirty-staged (explicit installs only, never --scan): install into
 a dirty tree by staging and committing ONLY the install files. Refused
@@ -393,12 +394,12 @@ pattern can carry its own `max_lines`/`max_bytes` cap.
   comment, inline annotations, and a job summary. Templates live in
   `ci/` in the plan-drift repo (GitHub, GitLab, CircleCI, generic).
   The gate is pinned to the base commit; a deleted plan fails.
-- pre-commit framework: add the hook instead of the raw git hook:
-
-      - repo: https://github.com/sENZ5hFx/plan-drift
-        rev: v0.2.0
-        hooks:
-          - id: plan-drift
+- pre-commit framework: v0.2.0 does not include a framework hook manifest.
+  Use the manual command above if your project already uses the framework.
+  Otherwise the native Git hook can enforce the committed plan. For a
+  first install with `--no-commit`, commit the scaffold, then rerun the
+  installer to activate the hook. Use a published tag with the framework
+  manifest before configuring a remote Plan-Drift hook.
 
 Full guide: docs/v2-guide.md in the plan-drift repo.
 """
@@ -714,7 +715,14 @@ def install_repo(
             written.append(gitignore)
 
         hook_note = hook_state
-        if hook_state == "absent":
+        # A manual first install must be committed before the new hook can
+        # enforce against a trusted HEAD. Existing hooks are never disabled.
+        if hook_state == "absent" and not commit and any(
+            run_git(repo, "cat-file", "-e", f"HEAD:{path}", check=False).returncode
+            for path in ("plan_drift.py", "plans/current.plan.md")
+        ):
+            hook_note = "deferred: commit the scaffold and rerun to activate"
+        elif hook_state == "absent":
             try:
                 for name in HOOK_NAMES:
                     target = hooks_dir / name
@@ -777,8 +785,8 @@ def install_repo(
 
     if hook_note == "framework":
         hook_note = (
-            "pre-commit framework detected; add the plan-drift hook "
-            "entry (see plans/plan-drift-v2.md)"
+            "pre-commit framework detected; use the manual check until a "
+            "published tag includes the hook manifest (see plans/plan-drift-v2.md)"
         )
     hook_verified = hook_note in ("installed", "ok")
     status = "installed" if hook_verified else "installed-no-hook"

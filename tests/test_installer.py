@@ -5,9 +5,8 @@ installer under test is the red-team installer with the v2
 scaffold re-applied (starter plan, plans/plan-drift-v2.md,
 pre-commit-framework pointer).
 
-Fresh temp git repo per test. The VM git wrapper forces
-core.hooksPath=/dev/null, so hook-state tests assert the honest
-installed-no-hook outcome rather than a landed hook.
+Fresh temp git repo per test. Preserve the real hook and authorize
+fixture-only maintenance in a separate plan commit.
 """
 
 import json
@@ -38,9 +37,12 @@ class InstallerTests(unittest.TestCase):
         self.registry = Path(self._tmp.name) / "registry.json"
 
     def _git(self, *args, check=True):
-        return subprocess.run(
+        result = subprocess.run(
             ["git", "-C", str(self.repo), *args],
-            check=check, capture_output=True, text=True)
+            capture_output=True, text=True)
+        if check:
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result
 
     def install(self, *extra):
         return subprocess.run(
@@ -118,8 +120,18 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("detached", result.stdout)
 
+    def approve_fixture_maintenance(self, path, strategy):
+        plan = self.repo / "plans/current.plan.md"
+        manifest = {"edits": [{"file": path, "max_changed_lines": 200, "strategy": strategy}],
+                    "max_total_changed_lines": 200}
+        plan.write_text("# Maintenance approval\n\n```plan-manifest\n"
+                        + json.dumps(manifest) + "\n```\n", encoding="utf-8")
+        self._git("add", "--", "plans/current.plan.md")
+        self._git("commit", "-qm", "approve fixture maintenance before changing files")
+
     def test_partial_install_repaired(self):
         self.install()
+        self.approve_fixture_maintenance(".github/workflows/plan-drift.yml", "delete")
         (self.repo / ".github/workflows/plan-drift.yml").unlink()
         self._git("add", "-A")
         self._git("commit", "-q", "-m", "remove workflow")
@@ -149,6 +161,7 @@ class InstallerTests(unittest.TestCase):
 
     def test_refresh_updates_checker(self):
         self.install()
+        self.approve_fixture_maintenance("plan_drift.py", "patch")
         checker = self.repo / "plan_drift.py"
         checker.write_text(checker.read_text(encoding="utf-8") + "\n# local tweak\n",
                            encoding="utf-8")

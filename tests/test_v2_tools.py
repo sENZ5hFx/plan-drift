@@ -6,6 +6,7 @@ through its CLI and JSON, exactly as the tools consume it.
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -584,8 +585,8 @@ def test_precommit_hooks_and_packaging():
     assert 'plan-drift = "plan_drift:main"' in pyproject
     assert 'py-modules = ["plan_drift"]' in pyproject
     formula = (ROOT / "Formula" / "plan-drift.rb").read_text(encoding="utf-8")
-    assert "TO_FILL_AT_RELEASE" in formula
-    assert "v0.2.0" in formula
+    assert re.search(r'url "https://github\.com/sENZ5hFx/plan-drift/releases/download/v[0-9.]+/plan-drift-[0-9.]+\.zip"', formula)
+    assert re.search(r'sha256 "[a-f0-9]{64}"', formula)
 
 
 def test_installer_scaffolds_v2(tmp_path):
@@ -598,14 +599,13 @@ def test_installer_scaffolds_v2(tmp_path):
     (repo / "pyproject.toml").write_text("[project]\nname = 'demo'\n", encoding="utf-8")
     (repo / "app.py").write_text("X = 1\n", encoding="utf-8")
     git(repo, "remote", "add", "origin", "https://example.invalid/demo.git")
+    git(repo, "config", "core.hooksPath", str(repo / ".git/hooks"))
     commit_all(repo)
     result = installer.install_repo(
         repo, ROOT, commit=False, dry_run=False, refresh=False
     )
-    # Hook honesty: the VM forces core.hooksPath=/dev/null, so the
-    # honest outcome is installed-no-hook; on a normal machine the
-    # hook lands and the status is installed.
-    assert result["status"] in ("installed", "installed-no-hook"), result
+    assert result["status"] == "installed-no-hook", result
+    assert not (repo / ".git/hooks/pre-commit").exists()
     starter, _ = tools.load_manifest_raw(repo / "plans" / "current.plan.md")
     assert starter["preset"] == "standard"
     assert "File classes" in (repo / "plans" / "plan-drift-v2.md").read_text(encoding="utf-8")
@@ -613,7 +613,29 @@ def test_installer_scaffolds_v2(tmp_path):
     again = installer.install_repo(
         repo, ROOT, commit=False, dry_run=False, refresh=False
     )
-    assert again["status"] in ("current", "installed-no-hook"), again
+    assert again["status"] == "installed", again
+    assert (repo / ".git/hooks/pre-commit").is_file()
+    (repo / "app.py").write_text("X = 2\n", encoding="utf-8")
+    git(repo, "add", "app.py")
+    with pytest.raises(subprocess.CalledProcessError) as blocked:
+        git(repo, "commit", "-qm", "unapproved edit")
+    assert "OUT_OF_SCOPE" in (blocked.value.stdout + blocked.value.stderr)
+
+
+def test_installer_reports_disabled_hook_after_scaffold_is_committed(tmp_path):
+    installer = _load("install_plan_drift", ROOT / "scripts" / "install-plan-drift.py")
+    repo = make_repo(tmp_path)
+    git(repo, "config", "core.hooksPath", str(tmp_path / "inactive-hooks"))
+    (repo / "pyproject.toml").write_text("[project]\nname = 'demo'\n", encoding="utf-8")
+    (repo / "app.py").write_text("X = 1\n", encoding="utf-8")
+    git(repo, "remote", "add", "origin", "https://example.invalid/demo.git")
+    commit_all(repo)
+    first = installer.install_repo(repo, ROOT, commit=False, dry_run=False, refresh=False)
+    assert first["status"] == "installed-no-hook", first
+    commit_all(repo, "install plan-drift")
+    second = installer.install_repo(repo, ROOT, commit=False, dry_run=False, refresh=False)
+    assert second["status"] == "installed-no-hook", second
+    assert not (repo / ".git/hooks/pre-commit").exists()
 
 
 def test_tools_main_usage_errors():
