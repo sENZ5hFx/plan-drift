@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a local repair for review. Design: plans/repair-candidates.plan.md."""
+"""Prepare a local repair for review. Design: plans/repair-candidates.plan.md; scoped writes: plans/approved-write.plan.md."""
 
 from __future__ import annotations
 
@@ -97,6 +97,38 @@ def npm_update(args, work, env):
             "lifecycle_scripts": "disabled", "resolution": "offline"}
 
 
+def replacement_spec(file, before, after):
+    if not isinstance(file, str) or not re.fullmatch(r"[A-Za-z0-9_.@+/-]{1,240}", file):
+        raise Refused("replace requires a plain relative path")
+    p = Path(file)
+    if p.is_absolute() or p.as_posix() != file or set(p.parts) & {"..", ".", ".git"}:
+        raise Refused("replace requires a canonical path inside the repository")
+    if not isinstance(before, str) or not isinstance(after, str) or not before or before == after:
+        raise Refused("replace requires different before/after strings and nonempty before text")
+    if any(len(x.encode("utf-8")) > 64 * 1024 or "\0" in x for x in (before, after)):
+        raise Refused("replacement text must be bounded UTF-8 without NUL")
+    return p
+
+
+def replace_text(args, work, env):
+    p = replacement_spec(args.file, args.old_text, args.new_text)
+    target = work / p
+    relative = target.relative_to(work)
+    if any((work / parent).is_symlink() for parent in (relative, *relative.parents)):
+        raise Refused("replace does not follow symlinks")
+    if not target.is_file() or target.stat().st_size > 2 * 1024 * 1024:
+        raise Refused("replace requires an existing regular text file no larger than 2 MiB")
+    blob = target.read_bytes()
+    text = blob.decode("utf-8")
+    if "\0" in text or text.count(args.old_text) != 1:
+        raise Refused("replace requires exactly one occurrence of the approved text")
+    updated = text.replace(args.old_text, args.new_text, 1).encode("utf-8")
+    target.write_bytes(updated)
+    invoke(["git", "add", "--", p.as_posix()], work, env)
+    return {"file": p.as_posix(), "source_sha256": digest(blob),
+            "result_sha256": digest(updated), "replacements": 1}
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -135,6 +167,8 @@ def build(args):
             supplied = args.patch.read_bytes()
             invoke(["git", "apply", "--index", "--whitespace=error", "-"], work, env, supplied)
             details = {"input_patch_sha256": digest(supplied)}
+        elif args.kind == "replace":
+            details = replace_text(args, work, env)
         else:
             details = npm_update(args, work, env)
         raw = invoke(["git", "diff", "--cached", "--raw", "-z", "--no-renames", args.base], work, env)
@@ -176,6 +210,10 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     sub = parser.add_subparsers(dest="kind", required=True)
     sub.add_parser("patch").add_argument("patch", type=Path)
+    replace = sub.add_parser("replace")
+    replace.add_argument("file")
+    replace.add_argument("old_text")
+    replace.add_argument("new_text")
     npm = sub.add_parser("npm")
     npm.add_argument("package")
     npm.add_argument("version")

@@ -88,6 +88,34 @@ stays unchanged. The runner does not write a fix from a prompt, execute
 repository tests, or push or deploy. Run your trusted tests against the exact
 candidate before promoting it.
 
+## Run a batch
+
+Use a JSON list for work you want to run together. Start with the [editable example](examples/repair-batch.json):
+
+```bash
+python3 repair_batch.py examples/repair-batch.json \
+  --workspace . --output ../plan-drift-results --dry-run
+```
+
+Remove `--dry-run` to create the reports. Use `--workers 4` to run independent jobs together.
+With `after`, a job waits for named prerequisites; if one fails, it is marked skipped while
+independent work continues. Jobs do not rebase or stack patches on each other.
+
+| Job | What it does | Fields besides id/kind |
+| --- | --- | --- |
+| `replace` | Makes a known, exact code edit in the temporary clone | repo, base, plan, file, old_text, new_text |
+| `patch` | Applies a supplied Git patch and checks its scope | repo, base, plan, patch |
+| `npm` | Updates one direct dependency and the lockfile, offline | repo, base, plan, package, version; supply `--npm-cache` |
+| `idea` | Drafts three experiments and how to test them | goal, friction, workflow |
+
+A code job uses a workspace-relative repo/path, an exact base, and a plan already
+committed at that base. A replacement needs one exact match; ambiguity never enlarges
+the permission. Candidate creation does not run tests, publish, sign, or change a branch.
+
+For a local merge, [promote the exact commit with independent signed evidence](docs/promotion.md).
+Preview is the default; apply is an explicit local fast-forward. There is no hosted
+scheduler or automatic GitHub merge. Idea drafts are starting points, not novelty claims.
+
 ## What it catches
 
 | Finding | Level | Meaning |
