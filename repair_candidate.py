@@ -163,7 +163,7 @@ def build(args):
     if dest.exists() or dest.is_symlink() or dest.resolve().is_relative_to(repo):
         raise Refused("--output must be a new directory outside the source repository")
     with tempfile.TemporaryDirectory(prefix="plan-drift-repair-") as state:
-        root = Path(state)
+        root = Path(state).resolve()
         env = {"PATH": os.defpath if "PATH" not in os.environ else os.environ["PATH"],
                "HOME": str(root), "XDG_CONFIG_HOME": str(root), "LC_ALL": "C",
                "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
@@ -176,13 +176,17 @@ def build(args):
             raise Refused("source HEAD does not match the approved base")
         if not source_clean(repo, env):
             raise Refused("source worktree is dirty")
+        mode = invoke(["git", "ls-tree", args.base, "--", plan_path], repo, env).partition(b" ")[0]
+        if mode not in {b"100644", b"100755"}:
+            raise Refused("approved plan must be a regular file committed at the base")
         plan = invoke(["git", "show", f"{args.base}:{plan_path}"], repo, env)
-        approved = root / "approved.plan.md"
-        approved.write_bytes(plan)
         work = root / "candidate"
         invoke(["git", "clone", "--quiet", "--no-local", "--no-checkout", "--template=",
                 "--", str(repo), str(work)], root, env)
         invoke(["git", "checkout", "--quiet", "--detach", args.base], work, env)
+        approved = work / canonical
+        if approved.resolve() != approved or not approved.is_file() or approved.read_bytes() != plan:
+            raise Refused("isolated plan bytes do not match the approved base")
         if args.kind == "patch":
             if args.patch.stat().st_size > 16 * 1024 * 1024:
                 raise Refused("input patch exceeds 16 MiB")

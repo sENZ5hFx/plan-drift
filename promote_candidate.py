@@ -109,12 +109,13 @@ def describe(repo: Path, branch: str, candidate: str, plan_path: str,
     if mode not in {"100644", "100755"}:
         raise Refused("approved plan must be a regular file committed at the destination tip")
     approved = invoke(["git", "show", f"{base}:{plan_path}"], repo, env)
-    local_plan = scratch / "approved.plan.md"
-    local_plan.write_bytes(approved)
     clone = scratch / "audit"
     invoke(["git", "clone", "--quiet", "--shared", "--no-checkout", "--template=",
             "--", str(repo), str(clone)], scratch, env)
     git(clone, env, "read-tree", candidate)
+    local_plan = clone / plan
+    local_plan.parent.mkdir(parents=True, exist_ok=True)
+    local_plan.write_bytes(approved)
     raw = invoke(["git", "diff", "--cached", "--raw", "-z", "--no-renames", base], clone, env)
     if not raw:
         raise Refused("candidate creates no change")
