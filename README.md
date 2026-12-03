@@ -106,6 +106,8 @@ independent work continues. Jobs do not rebase or stack patches on each other.
 | `replace` | Makes a known, exact code edit in the temporary clone | repo, base, plan, file, old_text, new_text |
 | `patch` | Applies a supplied Git patch and checks its scope | repo, base, plan, patch |
 | `npm` | Updates one direct dependency and the lockfile, offline | repo, base, plan, package, version; supply `--npm-cache` |
+| `npm-sync` | Fixes a stale npm lock from the existing manifest and proves a frozen install | repo, base, plan; supply `--npm-cache` |
+| `env-guard` | Reads example setting names and writes a new Python startup validator | repo, base, plan, file |
 | `idea` | Drafts three experiments and how to test them | goal, friction, workflow |
 
 A code job uses a workspace-relative repo/path, an exact base, and a plan already
@@ -115,6 +117,8 @@ the permission. Candidate creation does not run tests, publish, sign, or change 
 For a local merge, [promote the exact commit with independent signed evidence](docs/promotion.md).
 Preview is the default; apply is an explicit local fast-forward. There is no hosted
 scheduler or automatic GitHub merge. Idea drafts are starting points, not novelty claims.
+
+See [outcome-first jobs](docs/authoring.md) for examples and supported boundaries.
 
 ## What it catches
 

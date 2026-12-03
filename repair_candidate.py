@@ -11,6 +11,9 @@ import re
 import subprocess
 import sys
 import tempfile
+
+import work_env_guard
+import work_npm_sync
 from pathlib import Path
 
 CHECKER = Path(__file__).resolve().with_name("plan_drift.py")
@@ -195,10 +198,15 @@ def build(args):
             details = {"input_patch_sha256": digest(supplied)}
         elif args.kind == "replace":
             details = replace_text(args, work, env)
+        elif args.kind == "npm-sync":
+            details = work_npm_sync.sync(args, work, env, invoke, Refused)
+        elif args.kind == "env-guard":
+            details = work_env_guard.generate(args, work, env, invoke, Refused)
         else:
             details = npm_update(args, work, env)
         raw = invoke(["git", "diff", "--cached", "--raw", "-z", "--no-renames", args.base], work, env)
-        if not raw:
+        no_change = not raw and args.kind == "npm-sync" and not details["changed"]
+        if not raw and not no_change:
             raise Refused("repair creates no changes")
         records = raw.split(b"\0")[:-1]
         paths = []
@@ -216,14 +224,18 @@ def build(args):
                         "--full-index", "--no-ext-diff", "--no-textconv", args.base], work, env)
         if identity(repo, env) != args.base or not source_clean(repo, env):
             raise Refused("source changed during the build")
-        receipt = {"schema_version": 1, "kind": args.kind, "base": args.base,
-                   "plan": plan_path, "plan_sha256": digest(plan), "patch_sha256": digest(patch),
+        status = "already_in_sync" if no_change else "ready_for_review"
+        receipt = {"schema_version": 1, "kind": args.kind, "base": args.base, "status": status,
+                   "plan": plan_path, "plan_sha256": digest(plan),
+                   "patch_sha256": None if no_change else digest(patch),
                    "checker_sha256": digest(CHECKER.read_bytes()), "files": paths,
                    "scope_check": report, "behavioral_tests": "not_run",
-                   "release_status": "unverified_candidate", "details": details}
+                   "release_status": "no_candidate" if no_change else "unverified_candidate", "details": details}
         dest.mkdir(mode=0o700)
-        (dest / "candidate.patch").write_bytes(patch)
+        if not no_change:
+            (dest / "candidate.patch").write_bytes(patch)
         (dest / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+        return status
 
 
 def main():
@@ -242,13 +254,18 @@ def main():
     npm.add_argument("package")
     npm.add_argument("version")
     npm.add_argument("--npm-cache", type=Path, required=True)
+    sub.add_parser("npm-sync").add_argument("--npm-cache", type=Path, required=True)
+    sub.add_parser("env-guard").add_argument("file")
     args = parser.parse_args()
     try:
-        build(args)
+        status = build(args)
     except (OSError, ValueError, TypeError, AttributeError, subprocess.TimeoutExpired, Refused) as e:
         print(f"repair_candidate: {e}", file=sys.stderr)
         return 1
-    print("Candidate prepared. Behavioral tests and release verification were not run.")
+    if status == "already_in_sync":
+        print("Already in sync. Frozen install passed; no patch was created.")
+    else:
+        print("Candidate prepared. Application tests and release verification were not run.")
     return 0
 
 
