@@ -24,7 +24,8 @@ Usage:
 
 Exit codes: 0 = every repo installed or already current (hook verified);
 1 = some repo pending-dirty, conflicting, stale, or installed without a
-verified hook; 2 = scan/install error.
+verified hook; 2 = scan/install error. With --no-commit on a fresh repo,
+review and commit the scaffold, then rerun the installer to activate the hook.
 
 --allow-dirty-staged (explicit installs only, never --scan): install into
 a dirty tree by staging and committing ONLY the install files. Refused
@@ -714,7 +715,14 @@ def install_repo(
             written.append(gitignore)
 
         hook_note = hook_state
-        if hook_state == "absent":
+        # A manual first install must be committed before the new hook can
+        # enforce against a trusted HEAD. Existing hooks are never disabled.
+        if hook_state == "absent" and not commit and any(
+            run_git(repo, "cat-file", "-e", f"HEAD:{path}", check=False).returncode
+            for path in ("plan_drift.py", "plans/current.plan.md")
+        ):
+            hook_note = "deferred: commit the scaffold and rerun to activate"
+        elif hook_state == "absent":
             try:
                 for name in HOOK_NAMES:
                     target = hooks_dir / name

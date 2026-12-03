@@ -1,0 +1,41 @@
+name: Release checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Release checks / Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test tools
+        run: python -m pip install pytest==9.2.0 pre-commit==4.6.0
+      - name: Seed the offline npm test fixture
+        env:
+          PLAN_DRIFT_TEST_NPM_CACHE: ${{ runner.temp }}/plan-drift-npm-fixture
+        run: |
+          npm cache add is-number@6.0.0 --cache "$PLAN_DRIFT_TEST_NPM_CACHE" --ignore-scripts --registry=https://registry.npmjs.org/
+          npm cache add is-number@7.0.0 --cache "$PLAN_DRIFT_TEST_NPM_CACHE" --ignore-scripts --registry=https://registry.npmjs.org/
+      - name: Run full Python suite
+        env:
+          PLAN_DRIFT_TEST_NPM_CACHE: ${{ runner.temp }}/plan-drift-npm-fixture
+        run: python -m pytest -q
+      - name: Test the receipt preview
+        run: node site/test-preview.mjs
+      - name: Verify wheel and pre-commit installation
+        run: bash ci/release-smoke.sh

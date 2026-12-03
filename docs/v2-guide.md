@@ -35,7 +35,7 @@ python3 plan_drift.py init
 ```
 
 No `plan_drift.py` yet? Copy that one file into your repo root
-first, or install it: `pipx install plan-drift`. Then `init`
+first, or install it: `pipx install "git+https://github.com/sENZ5hFx/plan-drift.git@v0.2.0"`. Then `init`
 explains itself. It creates a starter plan, a commit hook, and a CI
 workflow, and prints your next steps. It never overwrites a file
 that already exists with different content.

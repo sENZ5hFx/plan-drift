@@ -70,14 +70,14 @@ You should see a FAIL with four findings: an unplanned file, a budget breach (20
 
 ## Install it in your repo
 
-Pick one route. All four run the same checker.
+Start from the [v0.2.0 release ZIP](https://github.com/sENZ5hFx/plan-drift/releases/download/v0.2.0/plan-drift-0.2.0.zip) or install from the tagged GitHub source. PyPI is not published.
 
 ### Route 1: pipx (recommended)
 
 pipx installs Python tools in isolation. Install pipx first if you lack it (`python3 -m pip install --user pipx`, then `python3 -m pipx ensurepath`, then open a new terminal). Then:
 
 ```bash
-pipx install plan-drift
+pipx install "git+https://github.com/sENZ5hFx/plan-drift.git@v0.2.0"
 cd /path/to/your/repo
 plan-drift init
 ```
@@ -88,17 +88,7 @@ plan-drift init
 
 ### Route 2: pre-commit
 
-If your repo already uses [pre-commit](https://pre-commit.com/), add this to `.pre-commit-config.yaml`:
-
-```yaml
-repos:
-  - repo: https://github.com/sENZ5hFx/plan-drift
-    rev: v0.2.0
-    hooks:
-      - id: plan-drift
-```
-
-Then run `pre-commit install`. The hook checks your staged change at commit time. With no plan file in the repo, the hook does nothing.
+The v0.2.0 tag does not contain the pre-commit framework manifest. Until a tagged release ships it, use the installer’s native Git hook or run the checker manually. For a first install with `--no-commit`, review and commit the scaffold, then rerun the installer to activate the hook.
 
 ### Route 3: GitHub Action
 
