@@ -599,13 +599,13 @@ def test_installer_scaffolds_v2(tmp_path):
     (repo / "pyproject.toml").write_text("[project]\nname = 'demo'\n", encoding="utf-8")
     (repo / "app.py").write_text("X = 1\n", encoding="utf-8")
     git(repo, "remote", "add", "origin", "https://example.invalid/demo.git")
+    git(repo, "config", "core.hooksPath", str(repo / ".git/hooks"))
     commit_all(repo)
     result = installer.install_repo(
         repo, ROOT, commit=False, dry_run=False, refresh=False
     )
     assert result["status"] == "installed-no-hook", result
-    if (repo / ".git/hooks").is_dir():
-        assert not (repo / ".git/hooks/pre-commit").exists()
+    assert not (repo / ".git/hooks/pre-commit").exists()
     starter, _ = tools.load_manifest_raw(repo / "plans" / "current.plan.md")
     assert starter["preset"] == "standard"
     assert "File classes" in (repo / "plans" / "plan-drift-v2.md").read_text(encoding="utf-8")
@@ -613,13 +613,29 @@ def test_installer_scaffolds_v2(tmp_path):
     again = installer.install_repo(
         repo, ROOT, commit=False, dry_run=False, refresh=False
     )
-    assert again["status"] in ("installed", "installed-no-hook"), again
-    if again["status"] == "installed":
-        assert (repo / ".git/hooks/pre-commit").is_file()
-        (repo / "app.py").write_text("X = 2\n", encoding="utf-8")
-        git(repo, "add", "app.py")
-        with pytest.raises(subprocess.CalledProcessError):
-            git(repo, "commit", "-qm", "unapproved edit")
+    assert again["status"] == "installed", again
+    assert (repo / ".git/hooks/pre-commit").is_file()
+    (repo / "app.py").write_text("X = 2\n", encoding="utf-8")
+    git(repo, "add", "app.py")
+    with pytest.raises(subprocess.CalledProcessError) as blocked:
+        git(repo, "commit", "-qm", "unapproved edit")
+    assert "OUT_OF_SCOPE" in (blocked.value.stdout + blocked.value.stderr)
+
+
+def test_installer_reports_disabled_hook_after_scaffold_is_committed(tmp_path):
+    installer = _load("install_plan_drift", ROOT / "scripts" / "install-plan-drift.py")
+    repo = make_repo(tmp_path)
+    git(repo, "config", "core.hooksPath", str(tmp_path / "inactive-hooks"))
+    (repo / "pyproject.toml").write_text("[project]\nname = 'demo'\n", encoding="utf-8")
+    (repo / "app.py").write_text("X = 1\n", encoding="utf-8")
+    git(repo, "remote", "add", "origin", "https://example.invalid/demo.git")
+    commit_all(repo)
+    first = installer.install_repo(repo, ROOT, commit=False, dry_run=False, refresh=False)
+    assert first["status"] == "installed-no-hook", first
+    commit_all(repo, "install plan-drift")
+    second = installer.install_repo(repo, ROOT, commit=False, dry_run=False, refresh=False)
+    assert second["status"] == "installed-no-hook", second
+    assert not (repo / ".git/hooks/pre-commit").exists()
 
 
 def test_tools_main_usage_errors():

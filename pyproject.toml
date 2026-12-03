@@ -1,5 +1,5 @@
 # Plan-Drift packaging. One module, one console script.
-# pipx install plan-drift  /  pip install plan-drift
+# Install from the published GitHub tag or a locally built wheel.
 # The GitHub Action and CI poster ship in the repo (action.yml,
 # scripts/pr_comment.py); the pip package is the checker alone,
 # so the installed tool stays a single readable file.

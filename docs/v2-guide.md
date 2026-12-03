@@ -315,18 +315,11 @@ every finding.
 report as an artifact. `ci/plan-drift.sh` runs anywhere with git
 and Python; settings come from environment variables.
 
-**pre-commit framework.** Add the hook to
-`.pre-commit-config.yaml`:
-
-```yaml
-- repo: https://github.com/sENZ5hFx/plan-drift
-  rev: v0.2.0
-  hooks:
-    - id: plan-drift
-```
-
-The hook checks staged changes. Enable it after `init` has created
-a plan; a repo with no manifest has nothing to check against.
+**pre-commit framework.** The published v0.2.0 tag does not include a
+framework hook manifest. Run `plan-drift --plan-auto --base HEAD --staged`
+after committing a plan, or use the native Git hook if you do not use
+the framework. Only pin a framework hook to a published tag that
+includes `.pre-commit-hooks.yaml`.
 
 **VS Code.** Add a task so the check is one keystroke away. In
 `.vscode/tasks.json`:
