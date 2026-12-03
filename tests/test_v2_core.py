@@ -785,7 +785,12 @@ class SubmoduleCliTests(RepoTestCase):
         sub = self.repo / "sub"
         (sub / "f.txt").write_text("two\n", encoding="utf-8")
         subprocess.run(["git", "-C", str(sub), "add", "-A"], check=True)
-        subprocess.run(["git", "-C", str(sub), "commit", "-q", "-m", "two"], check=True)
+        # Cloning the fixture as a submodule does not copy its local identity.
+        subprocess.run(
+            ["git", "-C", str(sub), "-c", "user.name=Plan Drift Test",
+             "-c", "user.email=fixture@example.invalid", "commit", "-q", "-m", "two"],
+            check=True,
+        )
 
     def test_undeclared_submodule_change_errors(self):
         self.move_pointer()
