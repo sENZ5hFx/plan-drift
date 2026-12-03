@@ -1,0 +1,34 @@
+# Plan-Drift packaging. One module, one console script.
+# pipx install plan-drift  /  pip install plan-drift
+# The GitHub Action and CI poster ship in the repo (action.yml,
+# scripts/pr_comment.py); the pip package is the checker alone,
+# so the installed tool stays a single readable file.
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plan-drift"
+version = "0.2.0"
+description = "Check AI agent diffs against the approved plan: scope, line budgets, rewrite limits. Deterministic, no model calls."
+requires-python = ">=3.10"
+license = { text = "BUSL-1.1" }
+authors = [{ name = "Haley Bird" }]
+keywords = ["plan-drift", "ai-agents", "code-review", "ci", "git"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Topic :: Software Development :: Quality Assurance",
+  "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Homepage = "https://github.com/sENZ5hFx/plan-drift"
+Documentation = "https://github.com/sENZ5hFx/plan-drift/blob/main/docs/v2-guide.md"
+
+[project.scripts]
+plan-drift = "plan_drift:main"
+
+[tool.setuptools]
+py-modules = ["plan_drift"]

@@ -1,0 +1,65 @@
+# This checks that AI-made changes stayed inside the approved plan.
+#
+# Add this snippet to .gitlab-ci.yml, or save it as
+# plan-drift.gitlab-ci.yml and include it:
+#
+#   include:
+#     - local: plan-drift.gitlab-ci.yml
+#
+# The MR note needs a project access token with api scope, saved as
+# the GITLAB_TOKEN CI/CD variable. The built-in CI_JOB_TOKEN cannot
+# post notes. Inline discussion notes anchor at line 1 because
+# findings are file-level (budgets and scope have no single line).
+# GitLab positions need the MR diff refs; when GitLab rejects a
+# position, the sticky note still carries every finding, so the
+# note-only result is complete on its own.
+#
+# Trust root: the diff base is the merge-base with the target
+# branch, the checker is extracted from the base commit when a
+# plan exists there, and the checker reads the manifest from the
+# base tree — an MR cannot widen its own approval. A plan that
+# existed at the base but was deleted fails the job. Limit: the
+# target branch name comes from GitLab's own MR variables; it is
+# always quoted in shell. Pipelines without an MR context (push
+# pipelines) do not run this job.
+plan-drift:
+  stage: test
+  image: python:3.12
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" || true
+    - |
+      set +e
+      BASE=$(git merge-base "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" HEAD)
+      CHECKER=plan_drift.py
+      if git cat-file -e "$BASE:plans/current.plan.md" 2>/dev/null; then
+        if [ ! -f plans/current.plan.md ]; then
+          echo "plan-drift: plans/current.plan.md existed at the base but was deleted" >&2
+          exit 1
+        fi
+        if git cat-file -e "$BASE:plan_drift.py" 2>/dev/null; then
+          git show "$BASE:plan_drift.py" > /tmp/plan_drift_base.py
+          CHECKER=/tmp/plan_drift_base.py
+        else
+          echo "plan-drift: plan exists at the base but plan_drift.py does not; gate cannot run" >&2
+          exit 1
+        fi
+      fi
+      python3 "$CHECKER" --plan plans/current.plan.md \
+        --base "$BASE" \
+        --json > plan-drift-report.json
+      STATUS=$?
+      set -e
+      python3 scripts/pr_comment.py --gitlab \
+        --json-file plan-drift-report.json \
+        --plan plans/current.plan.md \
+        --base-ref "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" || true
+      # The job result is the checker's exit code. Posting the note
+      # can warn, but it can never flip the verdict.
+      exit $STATUS
+  artifacts:
+    when: always
+    paths: [plan-drift-report.json]

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="430" viewBox="0 0 800 430" role="img" aria-label="Terminal demo: Plan-Drift passes a build that follows the plan, then fails a build that rewrites a file and touches an unplanned file, with four findings.">
+<title>Plan-Drift demo: PASS, then FAIL with findings</title>
+<style>
+text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;white-space:pre}
+.txt{fill:#e8ebf0}.dim{fill:#8b93a3}.cmd{fill:#9ec1ff}.pass{fill:#4cc38a;font-weight:700}.fail{fill:#ff7b72;font-weight:700}.err{fill:#ff7b72}
+.cap{font-size:11px;fill:#8b93a3;letter-spacing:.08em}
+.s1{opacity:0}.s2{opacity:1}
+@keyframes a0{0%{opacity:0} 3.33%{opacity:0} 5.0%{opacity:1} 41.11%{opacity:1} 43.33%{opacity:0} 100%{opacity:0}}.a0{animation:a0 18.0s linear infinite}
+@keyframes a1{0%{opacity:0} 7.22%{opacity:0} 8.89%{opacity:1} 41.11%{opacity:1} 43.33%{opacity:0} 100%{opacity:0}}.a1{animation:a1 18.0s linear infinite}
+@keyframes a2{0%{opacity:0} 9.44%{opacity:0} 11.11%{opacity:1} 41.11%{opacity:1} 43.33%{opacity:0} 100%{opacity:0}}.a2{animation:a2 18.0s linear infinite}
+@keyframes a3{0%{opacity:0} 11.67%{opacity:0} 13.33%{opacity:1} 41.11%{opacity:1} 43.33%{opacity:0} 100%{opacity:0}}.a3{animation:a3 18.0s linear infinite}
+@keyframes a4{0%{opacity:0} 13.89%{opacity:0} 15.56%{opacity:1} 41.11%{opacity:1} 43.33%{opacity:0} 100%{opacity:0}}.a4{animation:a4 18.0s linear infinite}
+@keyframes a5{0%{opacity:0} 16.11%{opacity:0} 17.78%{opacity:1} 41.11%{opacity:1} 43.33%{opacity:0} 100%{opacity:0}}.a5{animation:a5 18.0s linear infinite}
+@keyframes b0{0%{opacity:0} 44.44%{opacity:0} 46.11%{opacity:1} 100%{opacity:1}}.b0{animation:b0 18.0s linear infinite}
+@keyframes b1{0%{opacity:0} 48.33%{opacity:0} 50.0%{opacity:1} 100%{opacity:1}}.b1{animation:b1 18.0s linear infinite}
+@keyframes b2{0%{opacity:0} 50.56%{opacity:0} 52.22%{opacity:1} 100%{opacity:1}}.b2{animation:b2 18.0s linear infinite}
+@keyframes b3{0%{opacity:0} 52.78%{opacity:0} 54.44%{opacity:1} 100%{opacity:1}}.b3{animation:b3 18.0s linear infinite}
+@keyframes b4{0%{opacity:0} 55.0%{opacity:0} 56.67%{opacity:1} 100%{opacity:1}}.b4{animation:b4 18.0s linear infinite}
+@keyframes b5{0%{opacity:0} 57.22%{opacity:0} 58.89%{opacity:1} 100%{opacity:1}}.b5{animation:b5 18.0s linear infinite}
+@keyframes b6{0%{opacity:0} 59.44%{opacity:0} 61.11%{opacity:1} 100%{opacity:1}}.b6{animation:b6 18.0s linear infinite}
+@keyframes b7{0%{opacity:0} 63.33%{opacity:0} 65.0%{opacity:1} 100%{opacity:1}}.b7{animation:b7 18.0s linear infinite}
+@keyframes b8{0%{opacity:0} 67.22%{opacity:0} 68.89%{opacity:1} 100%{opacity:1}}.b8{animation:b8 18.0s linear infinite}
+@keyframes b9{0%{opacity:0} 71.11%{opacity:0} 72.78%{opacity:1} 100%{opacity:1}}.b9{animation:b9 18.0s linear infinite}
+@keyframes b10{0%{opacity:0} 74.44%{opacity:0} 76.11%{opacity:1} 100%{opacity:1}}.b10{animation:b10 18.0s linear infinite}
+@keyframes b11{0%{opacity:0} 76.67%{opacity:0} 78.33%{opacity:1} 100%{opacity:1}}.b11{animation:b11 18.0s linear infinite}
+@keyframes cap1{0%{opacity:0} 1.67%{opacity:0} 3.33%{opacity:1} 41.11%{opacity:1} 43.33%{opacity:0} 100%{opacity:0}}.cap1{animation:cap1 18.0s linear infinite}@keyframes cap2{0%{opacity:0} 42.78%{opacity:0} 44.44%{opacity:1} 100%{opacity:1}}.cap2{animation:cap2 18.0s linear infinite}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important}
+  .s1,.cap1{opacity:0}
+  .s2,.cap2{opacity:1}
+}
+</style>
+<rect x="1" y="1" width="798" height="428" rx="14" fill="#0d1017" stroke="#262b35"/>
+<circle cx="30" cy="28" r="6" fill="#2a2f3a"/><circle cx="52" cy="28" r="6" fill="#2a2f3a"/><circle cx="74" cy="28" r="6" fill="#2a2f3a"/>
+<text class="cap cap1" x="28" y="56">SCENARIO 1 — THE BUILD FOLLOWS THE PLAN</text>
+<text class="cap cap2" x="28" y="56">SCENARIO 2 — THE BUILD LEAVES THE PLAN</text>
+<text class="s1 cmd a0" x="28" y="84">$ plan-drift --plan plans/current.plan.md</text>
+<text class="s1 dim a1" x="28" y="105">FILE                              ST      +    -  ORIG  TOUCH</text>
+<text class="s1 txt a2" x="28" y="126">pricing.py                       M      2    2   161    1%</text>
+<text class="s1 txt a3" x="28" y="147">tests/test_pricing.py            A      5    0     0    0%</text>
+<text class="s1 pass a5" x="28" y="189">PASS: 0 error(s), 0 warning(s), 9 changed lines in 2 file(s)</text>
+<text class="s2 cmd b0" x="28" y="84">$ plan-drift --plan plans/current.plan.md</text>
+<text class="s2 dim b1" x="28" y="105">FILE                              ST      +    -  ORIG  TOUCH</text>
+<text class="s2 txt b2" x="28" y="126">billing.py                       M      1    1     2   50%</text>
+<text class="s2 txt b3" x="28" y="147">pricing.py                       M    100  100   161   62%</text>
+<text class="s2 txt b4" x="28" y="168">tests/test_pricing.py            A      5    0     0    0%</text>
+<text class="s2 err b6" x="28" y="210">[ERROR] OUT_OF_SCOPE  billing.py: changed but not in the plan (2 lines)</text>
+<text class="s2 err b7" x="28" y="231">[ERROR] OVER_BUDGET   pricing.py: 200 changed lines, plan allowed 8</text>
+<text class="s2 err b8" x="28" y="252">[ERROR] REWRITE       pricing.py: 62% of the original 161 lines removed or replaced, limit 20%</text>
+<text class="s2 err b9" x="28" y="273">[ERROR] TOTAL_BUDGET  *: 207 changed lines, plan allowed 20</text>
+<text class="s2 fail b11" x="28" y="315">FAIL: 4 error(s), 0 warning(s), 207 changed lines in 3 file(s)</text>
+</svg>

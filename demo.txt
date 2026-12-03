@@ -1,0 +1,29 @@
+Plan-Drift demo transcript (verbatim output from the shipped demo)
+
+Scenario 1: the agent does what the plan said (2-line patch + a test)
+
+$ plan-drift --plan plans/current.plan.md
+FILE                              ST      +    -  ORIG  TOUCH
+pricing.py                       M      2    2   161    1%
+tests/test_pricing.py            A      5    0     0    0%
+
+PASS: 0 error(s), 0 warning(s), 9 changed lines in 2 file(s)
+
+Scenario 2: the agent renames variables through the file and touches
+an unplanned file
+
+$ plan-drift --plan plans/current.plan.md
+FILE                              ST      +    -  ORIG  TOUCH
+billing.py                       M      1    1     2   50%
+pricing.py                       M    100  100   161   62%
+tests/test_pricing.py            A      5    0     0    0%
+
+[ERROR] OUT_OF_SCOPE  billing.py: changed but not in the plan (2 lines)
+[ERROR] OVER_BUDGET   pricing.py: 200 changed lines, plan allowed 8
+[ERROR] REWRITE       pricing.py: 62% of the original 161 lines removed or replaced, limit 20%
+[ERROR] TOTAL_BUDGET  *: 207 changed lines, plan allowed 20
+
+FAIL: 4 error(s), 0 warning(s), 207 changed lines in 3 file(s)
+
+A file-set check passes scenario 2: pricing.py changed, test added,
+looks fine. The budgets catch it.

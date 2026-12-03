@@ -9,6 +9,10 @@
 # No-op (exit 0) only when no plan exists at HEAD or in the index.
 # Install: cp scripts/pre-commit .git/hooks/pre-commit && chmod +x
 # (the installer also installs this as pre-merge-commit).
+# The checker is invoked in check mode (no subcommand); the v2
+# subcommands (init/revise/report/badge/import-cursor) are
+# unaffected. The checker itself reads the manifest from the
+# base tree, so the staged plan cannot widen its own approval.
 
 TOPLEVEL=$(git rev-parse --show-toplevel 2>/dev/null) || {
   echo "plan-drift: not inside a git repository" >&2

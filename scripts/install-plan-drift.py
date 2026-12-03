@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-"""Install/customize the Plan-Drift checker into a repo, or scan a fleet.
+"""Install/customize the plan-drift checker into a repo, or scan for repos.
 
-Plan-Drift 0.1.1 (founding beta). Safety semantics: local commits
-only, never a push; never install into a dirty tree (staged-only mode
-excepted, with the dirty and staged sets verified unchanged); never
-overwrite an existing file whose contents differ; preflight refusals
-(merge/rebase/detached/symlink/FIFO/LFS) before any write, rollback
-on failure, and "installed" is reported only when files + hook +
-gitignore all verify. With no plans/current.plan.md present, the
-installed hook is a no-op, so an installed-but-unused repo behaves
-exactly as before.
+Design records (written before this code, per the full design gate):
+    ~/workspace/your_files/design-plan-drift-rollout-2026-10-27.md
+    ~/workspace/your_files/design-plandrift-v2-2026-12-02.md
+    ~/workspace/your_files/design-plandrift-redteam-fixes-2026-12-02.md
+Standing rule: MEMORY.md / AGENTS.md, 2026-10-27. Local commits only,
+never a push. Never install into a dirty tree. Never overwrite an
+existing file. With no plans/current.plan.md present, the installed
+hook is a no-op, so an installed-but-unused repo behaves as before.
+
+Safety contract (v0.1.1, red-team hardened): preflight before any
+write (merge/rebase/detached/index.lock/symlink/FIFO/LFS refusals),
+rollback on failure, commits use --only so user staged work is never
+swept, symlinks are never followed, and "installed" is reported only
+when files + hook + gitignore all verify. A skipped or foreign hook
+is a non-zero outcome, never a silent success.
 
 Usage:
     python3 scripts/install-plan-drift.py <repo> [<repo> ...] [--commit|--no-commit] [--dry-run] [--refresh]
-    python3 scripts/install-plan-drift.py --scan --scan-root <dir> [--scan-root <dir> ...] [--commit] [--dry-run]
-    python3 scripts/install-plan-drift.py --scan --scan-root <dir> --json
+    python3 scripts/install-plan-drift.py --scan [--commit] [--dry-run]
+    python3 scripts/install-plan-drift.py --scan --json
 
-Explicit installs work on any git repo you name, with or without an
-origin remote. Scan mode installs only into "necessary" repos: those
-with an origin remote and a code stack marker (package.json,
-pyproject.toml, or requirements*.txt), skipping hidden directories
-and the Plan-Drift package itself.
-
-Exit codes: 0 = every repo installed or already current (hook
-verified); 1 = some repo pending, conflicting, stale, or installed
-without a verified hook; 2 = scan/install error.
+Exit codes: 0 = every repo installed or already current (hook verified);
+1 = some repo pending-dirty, conflicting, stale, or installed without a
+verified hook; 2 = scan/install error.
 
 --allow-dirty-staged (explicit installs only, never --scan): install into
 a dirty tree by staging and committing ONLY the install files. Refused
@@ -46,7 +46,8 @@ import sys
 import time
 from pathlib import Path
 
-DOCS_REF = "Plan-Drift docs (README.md and docs/ in the package)"
+DESIGN_RECORD = "~/workspace/your_files/design-plan-drift-rollout-2026-10-27.md"
+CHECKER_DESIGN = "~/workspace/your_files/design-plan-drift-checker-2026-10-27.md"
 GITIGNORE_LINES = ["__pycache__/", "*.pyc", "runs.csv"]
 LOCKFILES = [
     "package-lock.json",
@@ -55,13 +56,20 @@ LOCKFILES = [
     "poetry.lock",
     "Pipfile.lock",
 ]
-# Scan mode never installs into the Plan-Drift package itself.
-EXCLUDED_NAMES = {"plan-drift", "plandrift", "plan_drift"}
+# Any dated fix/snapshot directory: every Oct 22, 2026 build snapshot
+# ends with that date. The Context Engine build dir itself is a
+# search parent, never a candidate, so matching the date in a
+# candidate name is safe; a future repo with a date in its name
+# is still covered by the first-touch standing rule.
+SNAPSHOT_NAME_RE = re.compile(r"2026-10-22")
+EXCLUDED_NAMES = {"notion-local", "plan-drift", "mirror"}
 INSTALL_TARGETS = {
     "plan_drift.py",
     ".cursor/rules/plan-manifest.mdc",
     ".github/workflows/plan-drift.yml",
     "plans/README.md",
+    "plans/plan-drift-v2.md",
+    "plans/current.plan.md",
 }
 HOOK_NAMES = ("pre-commit", "pre-merge-commit")
 
@@ -193,13 +201,6 @@ def detect_stack(repo: Path) -> dict:
         "test_command": test_command,
         "test_kind": test_kind,
     }
-
-
-def package_version(source: Path) -> str:
-    version_file = source / "VERSION"
-    if version_file.exists():
-        return version_file.read_text(encoding="utf-8").strip()
-    return "unknown"
 
 
 def workflow_text(detected: dict) -> str:
@@ -334,13 +335,97 @@ fails with PLAN_TAMPERED. Commit plan changes separately.
 - Defaults: rewrite ratio limit 20% of original lines (exempt below
   30 original lines; byte-scale supplement for minified files);
   whitespace-only churn of 10+ lines is a warning.
-- To use: write a plan, save it as `plans/current.plan.md`, commit the
-  plan before building, build, then run
+- To use: write a plan, save it as `plans/current.plan.md` (a starter
+  is installed there), commit the plan before building, build, then run
   `python3 plan_drift.py --plan plans/current.plan.md`. With no
   `plans/current.plan.md` present, the pre-commit hook does nothing.
+- v2 features (file classes, presets, scopes, declared moves,
+  per-new-file caps): see `plans/plan-drift-v2.md`.
 - Installed by Plan-Drift (provenance in the `plan_drift.py` header).
-  Docs: {DOCS_REF}.
+  Design: {CHECKER_DESIGN}; rollout design: {DESIGN_RECORD}.
 """
+
+
+def v2_text(detected: dict) -> str:
+    return """# Plan-Drift v2 in this repo
+
+This checks that AI-made changes stayed inside the approved plan.
+
+Approvals take effect when committed: the checker reads the
+manifest from the base commit, and a diff that changes the plan
+and code together fails with PLAN_TAMPERED. Commit plan changes
+separately, before the build they govern.
+
+## File classes
+
+The checker treats file kinds differently. Scope (the file must be
+in the plan) applies to every file. Budgets and the rewrite limit
+depend on the class:
+
+- `code`: budget and rewrite limit (the v0.1 behavior).
+- `docs`, `config`, `data`, `infra`: budget only, no rewrite limit.
+- `generated` (lockfiles, snapshots, minified files): no budget
+  unless the plan sets one; the change is reported as a warning so
+  it stays visible.
+- `binary` and `large`: reported as errors unless the plan declares
+  them (`allow_binary` with `max_changed_bytes` for binaries,
+  `class: large` with `max_bytes` for large files).
+
+Override one file with `"class"` in its edit, or a glob with
+`"classes"`. Globs are path-aware: `*` never crosses `/`, so use
+`**/*.md` for any depth. Presets: `micro`, `standard` (this repo),
+`monorepo`, `regulated` (warnings fail; the plan may not change
+inside the diff it governs). Renames can be declared with `moves`
+(a content-delta budget instead of delete-plus-add counting).
+New files need an overall total budget, and each new-files
+pattern can carry its own `max_lines`/`max_bytes` cap.
+
+## Commands
+
+- Check: `python3 plan_drift.py --plan plans/current.plan.md`
+- Propose a revised plan: `plan-drift revise --write` (review, then commit)
+- History report: `plan-drift report`
+- Badge JSON: `plan-drift badge --out plan-drift-badge.json`
+
+## CI
+
+- GitHub Action: `sENZ5hFx/plan-drift@v0.2.0` posts one sticky PR
+  comment, inline annotations, and a job summary. Templates live in
+  `ci/` in the plan-drift repo (GitHub, GitLab, CircleCI, generic).
+  The gate is pinned to the base commit; a deleted plan fails.
+- pre-commit framework: add the hook instead of the raw git hook:
+
+      - repo: https://github.com/sENZ5hFx/plan-drift
+        rev: v0.2.0
+        hooks:
+          - id: plan-drift
+
+Full guide: docs/v2-guide.md in the plan-drift repo.
+"""
+
+
+def starter_plan_text(detected: dict) -> str:
+    new_files = ["tests/test_*.py"] if detected["is_python"] else ["tests/*.test.*"]
+    manifest = {
+        "edits": [],
+        "new_files": new_files,
+        "max_total_changed_lines": 200,
+        "preset": "standard",
+    }
+    return (
+        "# Plan: describe the change here\n"
+        "\n"
+        "Write the plan in plain words, set budgets below, commit this\n"
+        "plan before building, then run the checker after the build.\n"
+        "Approvals take effect when committed: a diff that changes\n"
+        "this plan and code together fails with PLAN_TAMPERED.\n"
+        "File classes (docs, config, generated lockfiles, and more) are\n"
+        "handled by the checker; see plans/plan-drift-v2.md.\n"
+        "\n"
+        "```plan-manifest\n"
+        + json.dumps(manifest, indent=2)
+        + "\n```\n"
+    )
 
 
 def _git_path(repo: Path, name: str) -> Path:
@@ -403,8 +488,15 @@ def _target_problems(repo: Path, planned: dict[Path, bytes]) -> list[str]:
 
 def _hook_state(repo: Path, hook_src: Path) -> tuple[str, Path]:
     """Classify hook situation: ok / absent / foreign / blocked-nonexec /
-    shared / unwritable. Returns (state, hooks_dir)."""
+    shared / unwritable / framework. Returns (state, hooks_dir)."""
     hooks_dir = _git_path(repo, "hooks")
+    if (repo / ".pre-commit-config.yaml").exists():
+        # The repo uses the pre-commit framework: the raw git hook
+        # would fight it. The framework entry is the repo's to add
+        # (see plans/plan-drift-v2.md), so the hook is unverified
+        # until then — an honest non-zero outcome, never a silent
+        # "installed".
+        return "framework", hooks_dir
     git_dir = _git_path(repo, ".")
     try:
         hooks_dir.resolve().relative_to(git_dir.resolve())
@@ -458,7 +550,6 @@ def install_repo(
     dry_run: bool,
     refresh: bool,
     allow_dirty_staged: bool = False,
-    require_origin: bool = False,
 ) -> dict:
     result: dict = {"path": str(repo), "status": "", "detail": ""}
     top = git_toplevel(repo) if repo.is_dir() else None
@@ -467,7 +558,7 @@ def install_repo(
         return result
     repo = top.resolve()
     result["path"] = str(repo)
-    if require_origin and not git_has_origin(repo):
+    if not git_has_origin(repo):
         result.update(status="skipped-no-origin", detail="no origin remote")
         return result
     if repo.name in EXCLUDED_NAMES:
@@ -500,8 +591,12 @@ def install_repo(
         repo / ".cursor" / "rules" / "plan-manifest.mdc": rule_src.read_bytes(),
         repo / ".github" / "workflows" / "plan-drift.yml": workflow_text(detected).encode("utf-8"),
         repo / "plans" / "README.md": readme_text(repo, detected).encode("utf-8"),
+        repo / "plans" / "plan-drift-v2.md": v2_text(detected).encode("utf-8"),
     }
-    problems = _target_problems(repo, planned)
+    # The starter plan is write-if-missing (the active plan belongs
+    # to the repo), but its path still gets symlink/FIFO/LFS checks.
+    starter_plan = repo / "plans" / "current.plan.md"
+    problems = _target_problems(repo, {**planned, starter_plan: b""})
     if problems:
         result.update(status="conflict", detail="; ".join(problems))
         return result
@@ -542,9 +637,9 @@ def install_repo(
     files_current = all(
         t.exists() and _norm_bytes(t.read_bytes()) == _norm_bytes(c)
         for t, c in planned.items()
-    )
+    ) and starter_plan.exists()
     if files_current and hook_state == "ok" and gitignore_ok:
-        result.update(status="current", detail="checker, workflow, rule, README, hooks and gitignore all verified current")
+        result.update(status="current", detail="checker, workflow, rule, README, v2 docs, starter plan, hooks and gitignore all verified current")
         return result
 
     clean, dirty_count = git_is_clean(repo)
@@ -598,6 +693,15 @@ def install_repo(
             _write_atomic(target, content)
             written.append(target)
 
+        # v2 starter plan: scaffold only when missing. An existing
+        # plan is the repo's own approval and is never overwritten.
+        if not starter_plan.exists():
+            _write_atomic(
+                starter_plan,
+                starter_plan_text(detected).encode("utf-8"),
+            )
+            written.append(starter_plan)
+
         missing = [] if skip_gitignore else [ln for ln in GITIGNORE_LINES if ln not in gitignore_lines]
         if missing:
             if gitignore.exists():
@@ -634,7 +738,7 @@ def install_repo(
                     "-m",
                     f"{'Refresh' if refresh else 'Add'} plan-drift checker (customized: {detected['stack']}, "
                     f"test: {detected['test_command'] or 'none'})\n\n"
-                    f"Installed by Plan-Drift {package_version(source)}",
+                    f"Rollout design: {DESIGN_RECORD}",
                     "--", *add_paths,
                 )
                 commit_hash = run_git(repo, "rev-parse", "--short", "HEAD").stdout.strip()
@@ -671,6 +775,11 @@ def install_repo(
         except OSError:
             pass
 
+    if hook_note == "framework":
+        hook_note = (
+            "pre-commit framework detected; add the plan-drift hook "
+            "entry (see plans/plan-drift-v2.md)"
+        )
     hook_verified = hook_note in ("installed", "ok")
     status = "installed" if hook_verified else "installed-no-hook"
     result.update(
@@ -684,25 +793,27 @@ def install_repo(
     return result
 
 
-def scan_roots(roots: list[Path], source: Path) -> list[Path]:
+def scan_roots(workspace: Path) -> list[Path]:
     candidates: list[Path] = []
-    source_resolved = source.resolve()
-    for parent in roots:
+    code_finish = workspace / "code-finish"
+    search_parents = [workspace, code_finish]
+    build_dir = code_finish / "context-engine-build-2026-10-22"
+    if build_dir.is_dir():
+        search_parents.append(build_dir)
+    for parent in search_parents:
         if not parent.is_dir():
             continue
-        # A root that is itself a repo root is a candidate too.
-        if (parent / ".git").exists() and parent.resolve() != source_resolved:
-            candidates.append(parent)
         for child in sorted(parent.iterdir()):
             if not child.is_dir() or child.name.startswith("."):
                 continue
             if child.name.endswith(".git"):
                 continue  # bare repo directory, not a working tree
+            if SNAPSHOT_NAME_RE.search(child.name):
+                continue
             if child.name in EXCLUDED_NAMES:
                 continue
-            if child.resolve() == source_resolved:
-                continue
-            # Repo roots only: a .git entry of their own, not inherited.
+            # Repo roots only: a .git entry of their own, not inherited
+            # from a parent repo.
             if (child / ".git").exists():
                 candidates.append(child)
     seen: set[str] = set()
@@ -746,8 +857,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Install the plan-drift checker into repos.")
     parser.add_argument("repos", nargs="*", help="repo paths to install into")
     parser.add_argument("--source", default=None, help="plan-drift source repo (default: parent of this script)")
-    parser.add_argument("--scan", action="store_true", help="scan --scan-root directories for repos instead of naming them")
-    parser.add_argument("--scan-root", action="append", default=[], help="directory whose child repos scan mode considers (repeatable; required with --scan)")
+    parser.add_argument("--scan", action="store_true", help="scan canonical roots for repos instead of naming them")
     parser.add_argument("--commit", action="store_true", default=True, help="commit the install locally (default)")
     parser.add_argument("--no-commit", dest="commit", action="store_false", help="install files without committing")
     parser.add_argument("--dry-run", action="store_true", help="report what would happen, change nothing")
@@ -767,9 +877,7 @@ def main(argv: list[str] | None = None) -> int:
         print("install-plan-drift: --allow-dirty-staged is never allowed with --scan", file=sys.stderr)
         return 2
     if args.scan:
-        if not args.scan_root:
-            parser.error("--scan requires at least one --scan-root <dir>")
-        repos = scan_roots([Path(r) for r in args.scan_root], source)
+        repos = scan_roots(Path.home() / "workspace")
     else:
         if not args.repos:
             parser.error("give repo paths, or use --scan")
@@ -779,7 +887,7 @@ def main(argv: list[str] | None = None) -> int:
     for repo in repos:
         try:
             results.append(
-                install_repo(repo, source, commit=args.commit, dry_run=args.dry_run, refresh=args.refresh, allow_dirty_staged=args.allow_dirty_staged, require_origin=args.scan)
+                install_repo(repo, source, commit=args.commit, dry_run=args.dry_run, refresh=args.refresh, allow_dirty_staged=args.allow_dirty_staged)
             )
         except Exception as exc:  # never let one repo abort the scan
             results.append({"path": str(repo), "status": "error", "detail": str(exc)})

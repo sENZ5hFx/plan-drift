@@ -1,0 +1,57 @@
+# This checks that AI-made changes stayed inside the approved plan.
+#
+# Copy this file to .github/workflows/plan-drift.yml in your repo.
+# fetch-depth: 0 matters: the checker diffs against the PR
+# merge-base, and a shallow checkout does not have it.
+#
+# Trust root: the checker comes from the pinned Action release,
+# never from the PR, and it reads the manifest from the base
+# commit — a PR cannot widen its own approval. A plan that existed
+# at the base but was deleted fails the job. Approvals take effect
+# when committed; commit plan changes separately.
+name: Plan-Drift
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+  # security-events: write  # only needed for the SARIF upload below
+
+jobs:
+  plan-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the diff against the plan
+        uses: sENZ5hFx/plan-drift@v0.2.0
+        with:
+          plan: auto
+          comment: "true"
+          annotations: "true"
+          # strict: "true"       # fail on warnings too
+          # auto-approve: "true" # approve fully clean PRs (one signal only)
+
+      # Optional: upload findings to GitHub code scanning as SARIF.
+      # Needs a checker with --sarif support and security-events: write.
+      # Values reach the shell through env, never ${{ }} in run:.
+      # - name: Write SARIF report
+      #   if: always()
+      #   env:
+      #     PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      #   run: |
+      #     BASE=$(git merge-base "$PR_BASE_SHA" HEAD)
+      #     python3 plan_drift.py --plan plans/current.plan.md \
+      #       --base "$BASE" --sarif > plan-drift.sarif || true
+      # - name: Upload SARIF report
+      #   if: always()
+      #   uses: github/codeql-action/upload-sarif@v3
+      #   with:
+      #     sarif_file: plan-drift.sarif

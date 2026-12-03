@@ -1,0 +1,60 @@
+# This checks that AI-made changes stayed inside the approved plan.
+#
+# Merge this job into .circleci/config.yml. CircleCI has no sticky
+# PR comment API here, so the verdict lands in the job log and the
+# JSON report is stored as an artifact. Inline annotations are a
+# GitHub feature; on CircleCI, read the log or the artifact.
+#
+# Trust root: the diff base is the merge-base with the base branch,
+# the checker is extracted from the base commit when a plan exists
+# there, and the checker reads the manifest from the base tree — a
+# change cannot widen its own approval. A plan that existed at the
+# base but was deleted fails the job. Limit: CircleCI does not
+# provide the PR base branch by default, so BASE_BRANCH defaults
+# to main; set it to your integration branch if that differs.
+version: 2.1
+
+jobs:
+  plan-drift:
+    docker:
+      - image: cimg/python:3.12
+    environment:
+      BASE_BRANCH: main
+    steps:
+      - checkout
+      - run:
+          name: Fetch base branch
+          command: |
+            git fetch --unshallow origin || true
+            git fetch origin "$BASE_BRANCH" || true
+      - run:
+          name: Check the diff against the plan
+          command: |
+            set +e
+            BASE=$(git merge-base "origin/$BASE_BRANCH" HEAD 2>/dev/null || git rev-parse HEAD~1 2>/dev/null || echo 4b825dc642cb6eb9a060e54bf8d69288fbee4904)
+            CHECKER=plan_drift.py
+            if git cat-file -e "$BASE:plans/current.plan.md" 2>/dev/null; then
+              if [ ! -f plans/current.plan.md ]; then
+                echo "plan-drift: plans/current.plan.md existed at the base but was deleted" >&2
+                exit 1
+              fi
+              if git cat-file -e "$BASE:plan_drift.py" 2>/dev/null; then
+                git show "$BASE:plan_drift.py" > /tmp/plan_drift_base.py
+                CHECKER=/tmp/plan_drift_base.py
+              else
+                echo "plan-drift: plan exists at the base but plan_drift.py does not; gate cannot run" >&2
+                exit 1
+              fi
+            fi
+            python3 "$CHECKER" --plan plans/current.plan.md \
+              --base "$BASE" --json > plan-drift-report.json
+            STATUS=$?
+            cat plan-drift-report.json
+            exit $STATUS
+      - store_artifacts:
+          path: plan-drift-report.json
+
+workflows:
+  plan-drift:
+    jobs:
+      - plan-drift

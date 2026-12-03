@@ -1,5 +1,10 @@
 """Tests for scripts/install-plan-drift.py red-team regressions.
 
+Ported from v0.1.1 (commit e083e60) into the v2 worktree; the
+installer under test is the red-team installer with the v2
+scaffold re-applied (starter plan, plans/plan-drift-v2.md,
+pre-commit-framework pointer).
+
 Fresh temp git repo per test. The VM git wrapper forces
 core.hooksPath=/dev/null, so hook-state tests assert the honest
 installed-no-hook outcome rather than a landed hook.
@@ -48,8 +53,24 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(result.returncode, (0, 1), result.stdout + result.stderr)
         self.assertTrue((self.repo / "plan_drift.py").exists())
         self.assertTrue((self.repo / ".github/workflows/plan-drift.yml").exists())
+        # v2 scaffold: starter plan + v2 docs land with the install.
+        starter = (self.repo / "plans" / "current.plan.md").read_text(encoding="utf-8")
+        self.assertIn('"preset": "standard"', starter)
+        self.assertIn("File classes",
+                      (self.repo / "plans" / "plan-drift-v2.md").read_text(encoding="utf-8"))
         log = self._git("log", "--oneline").stdout
         self.assertIn("plan-drift checker", log)
+
+    def test_starter_plan_preserved_on_reinstall(self):
+        self.install()
+        plan = self.repo / "plans" / "current.plan.md"
+        plan.write_text(plan.read_text(encoding="utf-8") + "\nMy own words.\n",
+                        encoding="utf-8")
+        self._git("add", "-A")
+        self._git("commit", "-q", "-m", "my plan words")
+        result = self.install()
+        self.assertIn(result.returncode, (0, 1), result.stdout + result.stderr)
+        self.assertIn("My own words.", plan.read_text(encoding="utf-8"))
 
     def test_second_install_is_current_or_no_hook(self):
         self.install()

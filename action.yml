@@ -1,0 +1,224 @@
+# This checks that AI-made changes stayed inside the approved plan.
+#
+# Before this action, check out the repo with full history:
+#
+#   - uses: actions/checkout@v4
+#     with:
+#       fetch-depth: 0
+#
+# The checker diffs against the base ref, so a shallow checkout has
+# nothing to diff. Grant the job pull-requests: write so the sticky
+# comment and inline annotations can post:
+#
+#   permissions:
+#     contents: read
+#     pull-requests: write
+#
+# How it works: the checker runs first and writes JSON. The poster
+# step renders annotations, the job summary, and one sticky comment.
+# The poster runs with continue-on-error, so a posting failure can
+# never flip the verdict. A final verdict step exits with the
+# checker's own exit code: 0 inside the plan, 1 outside it, 2 broken
+# plan or git failure.
+#
+# Trust root: the checker comes from this action's pinned release,
+# never from the PR, and the checker reads the manifest from the
+# base commit — a PR cannot widen its own approval or stub its own
+# gate. The diff base is the PR merge-base (pushes use the before
+# SHA). A plan that existed at the base but was deleted fails the
+# job. All values reach shell steps through env, never through
+# ${{ }} interpolation inside run blocks.
+
+name: "Plan-Drift — hold the build to the plan"
+description: "Check AI agent diffs against the approved plan: scope, line budgets, rewrite limits. Deterministic, no model calls."
+author: "Haley Bird"
+branding:
+  icon: "git-pull-request"
+  color: "blue"
+
+inputs:
+  plan:
+    description: "Plan file path, or auto to find plans/current.plan.md or plan-drift.json"
+    required: false
+    default: "auto"
+  base-ref:
+    description: "Base ref to diff against. Defaults to the PR base commit, else HEAD~1"
+    required: false
+    default: ""
+  strict:
+    description: "Fail on warnings too (needs a checker with --strict support)"
+    required: false
+    default: "false"
+  comment:
+    description: "Post or update one sticky PR comment with the verdict"
+    required: false
+    default: "true"
+  annotations:
+    description: "Emit inline workflow-command annotations on the diff"
+    required: false
+    default: "true"
+  summary:
+    description: "Write the verdict and per-file table to the job summary"
+    required: false
+    default: "true"
+  auto-approve:
+    description: "Approve the PR when the check passes with zero errors and zero warnings. One signal only; branch protection still governs"
+    required: false
+    default: "false"
+  docs-url:
+    description: "Link shown in the comment footer"
+    required: false
+    default: "https://github.com/sENZ5hFx/plan-drift/blob/main/docs/v2-guide.md"
+
+outputs:
+  status:
+    description: "PASS or FAIL from the checker"
+    value: ${{ steps.verdict.outputs.status }}
+  errors:
+    description: "Number of error findings"
+    value: ${{ steps.verdict.outputs.errors }}
+  warnings:
+    description: "Number of warning findings"
+    value: ${{ steps.verdict.outputs.warnings }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Resolve plan and base ref
+      id: resolve
+      shell: bash
+      env:
+        INPUT_PLAN: ${{ inputs.plan }}
+        INPUT_BASE_REF: ${{ inputs.base-ref }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        EVENT_NAME: ${{ github.event_name }}
+      run: |
+        set -euo pipefail
+        EMPTY_TREE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+        # Base: explicit input wins (pinned to its merge-base with
+        # HEAD), then the PR merge-base, then the push before-SHA.
+        BASE=""
+        BASE_LABEL=""
+        if [ -n "$INPUT_BASE_REF" ]; then
+          BASE=$(git merge-base "$INPUT_BASE_REF" HEAD 2>/dev/null || echo "$INPUT_BASE_REF")
+          BASE_LABEL="$INPUT_BASE_REF"
+        elif [ "$EVENT_NAME" = "pull_request" ] && [ -n "${PR_BASE_SHA:-}" ]; then
+          BASE=$(git merge-base "$PR_BASE_SHA" HEAD)
+          BASE_LABEL="${PR_BASE_REF:-$PR_BASE_SHA}"
+        elif [ -n "${PUSH_BEFORE:-}" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+          BASE="$PUSH_BEFORE"
+          BASE_LABEL="$PUSH_BEFORE"
+        elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+          BASE=$(git rev-parse HEAD~1)
+          BASE_LABEL="HEAD~1"
+        else
+          BASE="$EMPTY_TREE"
+          BASE_LABEL="empty tree"
+        fi
+        if [ "$BASE" != "$EMPTY_TREE" ] && ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          echo "::error::Base ref $BASE is not in this checkout. Use actions/checkout with fetch-depth: 0."
+          exit 2
+        fi
+        # Plan: explicit path, else the first convention candidate
+        # that exists at HEAD or at the base.
+        PLAN="$INPUT_PLAN"
+        if [ "$PLAN" = "auto" ]; then
+          PLAN=""
+          for CANDIDATE in plans/current.plan.md plan-drift.json .plan-drift.json; do
+            if [ -f "$CANDIDATE" ] || git cat-file -e "$BASE:$CANDIDATE" 2>/dev/null; then
+              PLAN="$CANDIDATE"
+              break
+            fi
+          done
+          if [ -z "$PLAN" ]; then
+            echo "::error::No plan found. Run plan-drift init, commit a plan, or set the plan input."
+            exit 2
+          fi
+        fi
+        if git cat-file -e "$BASE:$PLAN" 2>/dev/null && [ ! -f "$PLAN" ]; then
+          echo "::error::Plan file $PLAN existed at the base but was deleted in this change. Restore it, or remove the gate deliberately in its own change."
+          exit 1
+        fi
+        if [ ! -f "$PLAN" ] && ! git cat-file -e "$BASE:$PLAN" 2>/dev/null; then
+          echo "::error::Plan file not found: $PLAN"
+          exit 2
+        fi
+        echo "plan=$PLAN" >> "$GITHUB_OUTPUT"
+        echo "base=$BASE" >> "$GITHUB_OUTPUT"
+        echo "base-label=$BASE_LABEL" >> "$GITHUB_OUTPUT"
+        echo "Plan: $PLAN · base: $BASE_LABEL ($BASE)"
+
+    - name: Run Plan-Drift checker
+      id: check
+      shell: bash
+      env:
+        INPUT_STRICT: ${{ inputs.strict }}
+        PLAN: ${{ steps.resolve.outputs.plan }}
+        BASE: ${{ steps.resolve.outputs.base }}
+      run: |
+        set +e
+        STRICT_FLAG=""
+        if [ "$INPUT_STRICT" = "true" ]; then
+          if python3 "$GITHUB_ACTION_PATH/plan_drift.py" --help 2>/dev/null | grep -q -- "--strict"; then
+            STRICT_FLAG="--strict"
+          else
+            echo "::warning::strict=true but this checker has no --strict flag; continuing without it"
+          fi
+        fi
+        python3 "$GITHUB_ACTION_PATH/plan_drift.py" \
+          --plan "$PLAN" --repo "$GITHUB_WORKSPACE" --base "$BASE" \
+          $STRICT_FLAG --json > plan-drift-report.json
+        STATUS=$?
+        set -e
+        echo "checker-exit=$STATUS" >> "$GITHUB_OUTPUT"
+        cat plan-drift-report.json
+        # The verdict step below owns the build result. This step
+        # always succeeds so the poster can render either verdict.
+        exit 0
+
+    - name: Post verdict (annotations, summary, sticky comment)
+      if: always()
+      continue-on-error: true
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_ANNOTATIONS: ${{ inputs.annotations }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
+        INPUT_AUTO_APPROVE: ${{ inputs.auto-approve }}
+        INPUT_DOCS_URL: ${{ inputs.docs-url }}
+        PLAN: ${{ steps.resolve.outputs.plan }}
+        BASE_LABEL: ${{ steps.resolve.outputs.base-label }}
+      run: |
+        set -euo pipefail
+        ARGS=(--json-file plan-drift-report.json --plan "$PLAN" --base-ref "$BASE_LABEL" --repo "$GITHUB_WORKSPACE" --docs-url "$INPUT_DOCS_URL")
+        if [ "$INPUT_ANNOTATIONS" = "true" ]; then ARGS+=(--annotations); fi
+        if [ "$INPUT_SUMMARY" = "true" ]; then ARGS+=(--summary); fi
+        if [ "$INPUT_COMMENT" != "true" ]; then ARGS+=(--no-comment); fi
+        if [ "$INPUT_AUTO_APPROVE" = "true" ]; then ARGS+=(--auto-approve); fi
+        python3 "$GITHUB_ACTION_PATH/scripts/pr_comment.py" "${ARGS[@]}"
+
+    - name: Verdict
+      id: verdict
+      if: always()
+      shell: bash
+      env:
+        CHECKER_EXIT: ${{ steps.check.outputs.checker-exit }}
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import json, os
+        try:
+            data = json.load(open("plan-drift-report.json", encoding="utf-8"))
+        except Exception:
+            data = {"status": "FAIL", "errors": 1, "warnings": 0}
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            fh.write(f"status={data.get('status', 'FAIL')}\n")
+            fh.write(f"errors={data.get('errors', 0)}\n")
+            fh.write(f"warnings={data.get('warnings', 0)}\n")
+        print(f"Plan-Drift verdict: {data.get('status')} "
+              f"({data.get('errors', 0)} errors, {data.get('warnings', 0)} warnings)")
+        PY
+        exit "${CHECKER_EXIT:-2}"

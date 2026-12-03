@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.2.0 — universal coverage (2026-12-02)
+
+Your AI changed code you didn't approve. This catches it — now on
+every kind of repo, from a single script to a monorepo.
+
+Coverage:
+- File-class profiles: code, docs, config, data, infra, generated
+  (lockfiles/snapshots), binary, LFS, large files — each with its
+  own rules. Scope is never exempted; generated churn stays visible.
+- Manifests four ways: plan-manifest JSON block, YAML front-matter,
+  standalone plan-drift.json, or a one-line comment in a single-file
+  script. Scopes and extends inheritance for monorepos; presets:
+  micro, standard, monorepo, regulated (plan-ordering enforced).
+- New findings: LARGE_FILE, SUBMODULE, SYMLINK, TYPECHANGE,
+  MODE_CHANGE, ATTRIBUTES, INDEX_FLAG, PLAN_TAMPERED, PLAN_ORDER,
+  NEW_FILE_TOO_LARGE, MANIFEST_LINT, GENERATED — all plain-English
+  first, numbers second.
+
+Adoption:
+- GitHub Action with inline diff annotations, job summary, and a
+  sticky PR comment (verdict first, provenance header, auto-approve
+  opt-in). GitLab MR notes. SARIF for code scanning.
+- `plan-drift init` (stack detection, presets, budget suggestions
+  from git history), `revise` (propose a revised plan, never
+  auto-applied; `--agent-packet` fix briefs), `report` (local drift
+  history), `badge`, `import-cursor`.
+- Install: pipx, pre-commit framework, Homebrew formula, copy-file.
+- Evaluate mode: trial the gate warn-only before it blocks.
+
+Hardening (from the v0.1.1 red-team batch, included):
+- Trust root pinned to the base ref: the manifest is read from the
+  plan committed at the base; plan+code in one diff is PLAN_TAMPERED.
+- Python whitespace judged per line: dedents that change control
+  flow count; cosmetic reindents stay churn.
+- Installer: preflight, rollback, commit --only, verified-current.
+
+Benchmark: head-to-head vs the real Nanostack and file-set/ruleset
+baselines on 698 planted scenarios — see the report for per-class
+results and method. Pricing unchanged: founding $49/mo per team,
+free for individuals, solo builders, and open source. BUSL-1.1;
+converts to Apache 2.0 on 2030-12-02.
+
+
 ## 0.1.1 — red-team hardening (2026-12-02)
 
 A five-front adversarial review (cheating-agent evasion, hostile

@@ -11,8 +11,7 @@ and nothing is reformatted.
 Budgets below are honest upper bounds, not padding: 8 changed lines
 in `pricing.py` (two replaced lines = 2 added + 2 removed, with room
 for a small follow-on), one new test file, 20 changed lines overall,
-and at most 20% of the original file's lines removed or replaced
-(the default ratio
+and at most 20% of the original file touched (the default ratio
 limit in `plan_drift.py`).
 
 ```plan-manifest
