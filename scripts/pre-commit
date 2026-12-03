@@ -1,23 +1,47 @@
 #!/bin/sh
-# Pre-commit hook: block staged changes that violate plans/current.plan.md.
-# No-op (exit 0) when no plan exists, so it never blocks unrelated work.
-# Install: cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+# Pre-commit / pre-merge-commit hook: block staged changes that violate
+# plans/current.plan.md.
+#
+# Trust root: the checker and the plan are extracted from HEAD, never
+# read from the working tree — a diff cannot widen its own approval or
+# stub its own checker. Bootstrap: when HEAD has no plan yet, a staged
+# plan is used once (with a warning) so the first plan commit can land.
+# No-op (exit 0) only when no plan exists at HEAD or in the index.
+# Install: cp scripts/pre-commit .git/hooks/pre-commit && chmod +x
+# (the installer also installs this as pre-merge-commit).
 
 TOPLEVEL=$(git rev-parse --show-toplevel 2>/dev/null) || {
   echo "plan-drift: not inside a git repository" >&2
   exit 1
 }
 
-if [ ! -f "$TOPLEVEL/plans/current.plan.md" ]; then
-  exit 0
+TMPDIR_PD=$(mktemp -d) || exit 1
+trap 'rm -rf "$TMPDIR_PD"' EXIT
+
+if git cat-file -e "HEAD:plans/current.plan.md" 2>/dev/null; then
+  if ! git cat-file -e "HEAD:plan_drift.py" 2>/dev/null; then
+    echo "plan-drift: plan exists at HEAD but plan_drift.py does not; gate cannot run" >&2
+    exit 1
+  fi
+  git show "HEAD:plan_drift.py" > "$TMPDIR_PD/plan_drift.py" || exit 1
+  python3 "$TMPDIR_PD/plan_drift.py" \
+    --plan "$TOPLEVEL/plans/current.plan.md" \
+    --repo "$TOPLEVEL" --base HEAD --staged
+  exit $?
 fi
 
-if [ ! -f "$TOPLEVEL/plan_drift.py" ]; then
-  echo "plan-drift: plan_drift.py not found at repository top level" >&2
-  exit 1
+# Bootstrap: no plan at HEAD. A staged plan may authorize its own first
+# commit; anything else is unrelated work and passes.
+if git cat-file -e ":plans/current.plan.md" 2>/dev/null; then
+  if [ ! -f "$TOPLEVEL/plan_drift.py" ]; then
+    echo "plan-drift: plan_drift.py not found at repository top level" >&2
+    exit 1
+  fi
+  echo "plan-drift: bootstrap — no plan at HEAD; checking against the staged plan" >&2
+  python3 "$TOPLEVEL/plan_drift.py" \
+    --plan "$TOPLEVEL/plans/current.plan.md" \
+    --repo "$TOPLEVEL" --base HEAD --staged
+  exit $?
 fi
 
-python3 "$TOPLEVEL/plan_drift.py" \
-  --plan "$TOPLEVEL/plans/current.plan.md" \
-  --repo "$TOPLEVEL" --base HEAD --staged
-exit $?
+exit 0

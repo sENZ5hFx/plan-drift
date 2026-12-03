@@ -137,7 +137,7 @@ Plan-Drift measures scope and size, not meaning. A two-line change can still bre
 
 ## Founding beta
 
-Plan-Drift 0.1.0 is a founding beta: **$49/mo per team** (up to 10 developers, unlimited repos), price locked for 12 months, 14-day free trial, 30-day money-back guarantee. **Free for individuals, solo builders, and public open-source repositories**, permanently — the full package, not a stripped edition. Production team use is covered by the founding plan, which includes the commercial license. Founding members get every update during the beta, install help, and a direct line into the roadmap. Details and signup: see the landing page linked from the release.
+Plan-Drift 0.1.1 is a founding beta: **$49/mo per team** (up to 10 developers, unlimited repos), price locked for 12 months, 14-day free trial, 30-day money-back guarantee. **Free for individuals, solo builders, and public open-source repositories**, permanently — the full package, not a stripped edition. Production team use is covered by the founding plan, which includes the commercial license. Founding members get every update during the beta, install help, and a direct line into the roadmap. Details and signup: see the landing page linked from the release.
 
 ## License
 
@@ -145,4 +145,4 @@ Business Source License 1.1 (see `LICENSE`), in plain words: the code is public 
 
 ## Provenance
 
-The checker was implemented from a published prose specification of a plan-manifest drift check (Oct 2026) and verified by its own test suite (`python3 -m unittest discover -s tests` — 6 tests). The fleet installer, rollout system, and taxonomy as shipped are the author's own, running across her repository fleet since Oct 2026. Plan-vs-diff checking as an idea has prior art; what this package adds is the budget/taxonomy layer, the fleet installation system with its safety semantics, and the discipline of committing the plan before the build. Judge it by the demo, not by claims.
+The checker was implemented from a published prose specification of a plan-manifest drift check (Oct 2026) and verified by its own test suite (`python3 -m unittest discover -s tests` — 46 tests, including red-team regressions). The fleet installer, rollout system, and taxonomy as shipped are the author's own, running across her repository fleet since Oct 2026. Plan-vs-diff checking as an idea has prior art; what this package adds is the budget/taxonomy layer, the fleet installation system with its safety semantics, and the discipline of committing the plan before the build. Judge it by the demo, not by claims.

@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.1.1 — red-team hardening (2026-12-02)
+
+A five-front adversarial review (cheating-agent evasion, hostile
+repos, code audit, upstream/downstream trust, real-PR validation)
+found that 0.1.0's enforcement stack trusted its inputs: the CI gate
+compared a clean checkout against `HEAD` (an empty diff — always
+green), the checker read the working-tree plan, and the installer
+could sweep staged work into its commit. 0.1.1 rebuilds the trust
+root and fails closed everywhere the review found a silent pass.
+
+Checker:
+- The manifest is read from the plan committed at the base ref;
+  plan+code in one diff is `PLAN_TAMPERED`. Base refs resolve to a
+  commit SHA (option injection closed); the checker runs from the
+  repo root regardless of cwd.
+- Whitespace semantics: Python compared by AST (a dedent that
+  changes control flow is semantic), Makefiles/YAML by raw counts,
+  string-literal whitespace counts. Long-line files are checked at
+  byte scale (`max_changed_bytes`, byte REWRITE); a patch removing
+  every original line is a rewrite at any size.
+- Raw-mode findings: symlink swaps, submodule pointer changes, type
+  changes, mode changes, and `.gitattributes` changes are errors
+  unless declared. Binary detection is checker-side (NUL scan to
+  20 MB, LFS pointers); `allow_binary` authorizes per file.
+- Path-aware globs (`*` never crosses `/`), a `moves` primitive,
+  per-glob size caps, `MANIFEST_LINT` warnings for budgets that
+  teach nothing, strict manifest schema (duplicate keys/entries,
+  unknown keys, bool ratios all rejected).
+- Index and working tree are unioned; skip-worktree/assume-unchanged
+  flags and merge conflicts fail closed; git environment variables
+  are sanitized; every crash path exits 2.
+
+Installer:
+- Preflight refusals (merge/rebase/detached/lock/symlink/FIFO/LFS),
+  atomic writes with rollback, per-repo install lock, commits via
+  `--only` so staged work is never swept, toplevel resolution for
+  subdirectory arguments, verified-current with partial-install
+  repair, honest `installed-no-hook` outcomes, registry corruption
+  preserved instead of discarded.
+
+Hook and CI:
+- The hook extracts the checker and plan from `HEAD` (a staged plan
+  cannot authorize itself) and also runs as `pre-merge-commit`.
+- CI resolves an explicit base (merge-base / push before-SHA),
+  runs the base ref's checker against the base ref's plan, fails on
+  plan deletion, passes values through `env:` (no shell
+  interpolation), and declares `permissions: contents: read`.
+
+Benchmark: re-run on the frozen 320-scenario corpus; see the
+benchmark report addendum. Real-PR validation: the REWRITE class is
+the main false-positive source on real diffs; declare
+`strategy: "rewrite"` (or a per-file `max_touch_ratio`) for
+removal-heavy fixes.
+
+Migration: manifests stay compatible; new fields are optional.
+Plans must be committed before the build they authorize (previously
+the working-tree plan was read).
+
 ## 0.1.0 — founding beta (2026-12-02)
 
 First public package of the Plan-Drift system proven across the

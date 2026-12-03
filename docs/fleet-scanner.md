@@ -16,13 +16,15 @@ status and acts accordingly:
 
 | Status | Meaning |
 |---|---|
-| `installed` | Checker, rule, workflow, and `plans/README.md` written; one local commit (hash in the report) |
-| `current` | Already installed, identical to the package |
+| `installed` | Checker, rule, workflow, `plans/README.md`, and hooks written and verified; one local commit (hash in the report) |
+| `installed-no-hook` | Files installed, but the hook could not be verified (foreign/shared/unwritable hooks path); exit 1 — fix the hooks setup, then re-run |
+| `current` | Already installed: every file identical, hook verified, gitignore lines present |
 | `pending-dirty` | Uncommitted changes present; nothing installed; retried next run |
-| `conflict` | An existing file differs from installer output; nothing overwritten; a human decides |
+| `pending-state` | Repo mid-merge/rebase/cherry-pick, detached HEAD, locked or conflicted index; nothing installed; retried next run |
+| `conflict` | An existing file differs from installer output, or an install path is a symlink/non-regular file; nothing overwritten; a human decides |
 | `stale` | Checker copy differs from the package; listed, not rewritten (use `--refresh` on an explicit install to update) |
 | `skipped-no-origin` / `skipped-no-stack` | Not an eligible repo under the scan definition |
-| `error` | Something failed; the detail says what; other repos still process |
+| `error` | Something failed and was rolled back; the detail says what; other repos still process |
 
 Eligibility (scan mode): the repo has an `origin` remote and a code
 stack marker (`package.json`, `pyproject.toml`, or
@@ -35,23 +37,45 @@ Safety semantics, all modes:
 
 - **Never pushes.** Installs are local commits. Publishing them is
   your normal review flow.
-- **Never overwrites.** A file whose contents differ from what the
-  installer would write stops that repo with a named conflict.
+- **Never overwrites, never follows symlinks.** A file whose
+  contents differ from what the installer would write stops that
+  repo with a named conflict. Install paths containing a symlink,
+  FIFO, or other non-regular file are refused before any write.
+- **Preflight, then rollback.** Merge/rebase/cherry-pick state,
+  detached HEAD, a locked or conflicted index, and LFS-filtered
+  install targets are refused up front. If a write fails mid-install,
+  everything written is rolled back. Concurrent installs of the same
+  repo are serialized with a lock file.
+- **The commit contains only install files.** The installer commits
+  with `git commit --only`, so work you had staged is never swept
+  into the install commit; the staged and dirty sets are verified
+  unchanged afterward.
+- **"Installed" means verified.** `current` requires every file
+  identical *and* a working hook *and* the gitignore lines; a
+  partial install is repaired, not blessed. A skipped or foreign
+  hook is reported as `installed-no-hook` with exit 1, never as
+  silent success. Hooks are installed for both `pre-commit` and
+  `pre-merge-commit`, and read the checker and plan from `HEAD`, so
+  a staged change cannot authorize itself.
 - **Never installs into a dirty tree** in scan mode. Explicit
   installs may use `--allow-dirty-staged`, which stages and commits
-  only the install files and verifies the pre-existing dirty set is
-  byte-identical afterward; refused if any dirty path is an install
-  target.
+  only the install files and verifies the pre-existing dirty and
+  staged sets are unchanged afterward; refused if any dirty path is
+  an install target.
 - **Commits under your identity only.** If the repo has no git
   identity configured, the installer stops with instructions instead
   of setting one. `--no-commit` installs files only.
 - **Inert until used.** With no `plans/current.plan.md`, the hook is
-  a no-op and the CI checker step is skipped.
+  a no-op and the CI checker step is skipped. Once a plan exists at
+  the base ref, deleting it in a change fails CI.
 
 Results are written to `./plan-drift-registry.json` (override with
 `--registry`) and printed per repo; `--json` for machine consumption.
-Exit codes: `0` every repo installed or current; `1` some repo
-pending/conflicting/stale; `2` scan error.
+Exit codes: `0` every repo installed or current with a verified
+hook; `1` some repo pending/conflicting/stale or installed without a
+verified hook; `2` scan error. A corrupt registry file is preserved
+as `plan-drift-registry.json.corrupt-<timestamp>` with a warning,
+never silently discarded.
 
 ## Scheduling it
 
