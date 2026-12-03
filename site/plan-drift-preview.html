@@ -196,17 +196,31 @@ function init() {
     list.replaceChildren();
     summary.textContent = "Sample reset. Choose your work, then run the sample.";
   });
+  // Design: plans/reset-receipt-preview.plan.md
   const form = q("#receipt-check"), output = q("#receipt-result"), button = form.querySelector("button");
+  const receipt = form.elements.namedItem("receipt"), patch = form.elements.namedItem("patch");
+  let revision = 0;
+  const reset = () => {
+    revision++;
+    output.textContent = "";
+    button.disabled = false;
+  };
+  receipt.addEventListener("change", reset);
+  patch.addEventListener("change", reset);
   button.disabled = false;
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    const current = ++revision;
     button.disabled = true;
     output.textContent = "Checking…";
     try {
-      const matched = await checkReceipt(form.elements.namedItem("receipt").files[0], form.elements.namedItem("patch").files[0], globalThis.crypto?.subtle);
-      output.textContent = matched ? "Match. The patch bytes match this receipt." : "Mismatch. This patch does not match the receipt.";
-    } catch (error) { output.textContent = error.message || "Unable to check this patch."; }
-    finally { button.disabled = false; }
+      const matched = await checkReceipt(receipt.files[0], patch.files[0], globalThis.crypto?.subtle);
+      if (current === revision) output.textContent = matched ? "Match. The patch bytes match this receipt." : "Mismatch. This patch does not match the receipt.";
+    } catch (error) {
+      if (current === revision) output.textContent = error.message || "Unable to check this patch.";
+    } finally {
+      if (current === revision) button.disabled = false;
+    }
   });
 }
 init();

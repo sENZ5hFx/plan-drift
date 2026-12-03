@@ -34,7 +34,9 @@ const fromBytes = raw => {
 };
 const receipt = fromBytes(Buffer.from(JSON.stringify({schema_version: 1, patch_sha256:digest})));
 const stale = fromBytes(Buffer.from("changed"));
-const files = {receipt: {files: [receipt]}, patch: {files: [fromBytes(payload)]}};
+const files = {receipt: new Element(), patch: new Element()};
+files.receipt.files = [receipt];
+files.patch.files = [fromBytes(payload)];
 const picks = ["patch","npm","followup","idea","merge"].map(job => ({dataset:{job}, checked:true, defaultChecked:true}));
 const nodes = Object.fromEntries(["#scope-stop","#batch-results","#batch-summary","#run-batch","#reset-batch","#receipt-check","#receipt-result"]
   .map(id => [id, new Element()]));
@@ -81,4 +83,32 @@ await verify();
 assert.match(output.textContent, /16 MiB/);
 assert.equal(submits, 4);
 assert.equal(submit.disabled, false);
-console.log("Pass: focusable native controls, valid anchors, unchanged founding checkout, isolated proposed pricing, batch states/reset, and private receipt match/mismatch/errors.");
+
+const select = (name, file) => {
+  files[name].files = [file];
+  files[name].handlers.change?.();
+};
+select("receipt", receipt);
+assert.equal(output.textContent, "", "changing the receipt clears the previous result");
+select("patch", fromBytes(payload));
+await verify();
+assert.match(output.textContent, /^Match\./);
+select("patch", stale);
+assert.equal(output.textContent, "", "changing the patch clears the previous result");
+
+let finish;
+const pendingText = new Promise(resolve => { finish = resolve; });
+select("patch", fromBytes(payload));
+select("receipt", {...receipt, text: () => pendingText});
+const pending = verify();
+assert.match(output.textContent, /Checking/);
+select("receipt", receipt);
+select("patch", stale);
+assert.equal(output.textContent, "");
+assert.equal(submit.disabled, false);
+await verify();
+assert.match(output.textContent, /^Mismatch\./);
+finish(await receipt.text());
+await pending;
+assert.match(output.textContent, /^Mismatch\./, "a late result cannot replace the current one");
+console.log("Pass: focusable native controls, valid anchors, unchanged founding checkout, isolated proposed pricing, batch states/reset, and private receipt match/mismatch/errors, and reset plus stale async results.");
