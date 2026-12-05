@@ -31,7 +31,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check the diff against the plan
-        uses: sENZ5hFx/plan-drift@v0.2.0
+        uses: sENZ5hFx/plan-drift@v0.2.1
         with:
           plan: auto
           comment: "true"

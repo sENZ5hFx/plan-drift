@@ -68,8 +68,9 @@ import sys
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path, PurePosixPath
+from typing import NoReturn
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 # Defaults from the guide's prose spec (Step 4).
 REWRITE_RATIO_LIMIT = 0.20
@@ -121,7 +122,7 @@ MICRO_MANIFEST_RE = re.compile(
 )
 
 
-def die(message: str) -> "never":
+def die(message: str) -> NoReturn:
     print(f"plan_drift: {message}", file=sys.stderr)
     raise SystemExit(2)
 
@@ -1941,8 +1942,9 @@ def _python_semantic_ws(old: bytes, new: bytes) -> bool:
                 return False
         if _parses(old_text) or _parses(new_text):
             return True
-        strip = lambda t: [" ".join(ln.split()) for ln in t.splitlines()]
-        return strip(old_text) != strip(new_text)
+        def _strip(t: str) -> list[str]:
+            return [" ".join(ln.split()) for ln in t.splitlines()]
+        return _strip(old_text) != _strip(new_text)
     return ast.dump(old_tree) != ast.dump(new_tree)
 
 
@@ -3436,6 +3438,9 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument(
+        "--version", action="version", version=f"plan-drift {VERSION}"
+    )
     plan_group = parser.add_mutually_exclusive_group(required=True)
     plan_group.add_argument(
         "--plan",
@@ -4570,7 +4575,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check the diff against the plan
-        uses: sENZ5hFx/plan-drift@v0.2.0
+        uses: sENZ5hFx/plan-drift@v0.2.1
         with:
           plan: {plan_path}
           comment: "true"

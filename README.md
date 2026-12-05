@@ -1,15 +1,15 @@
 # Plan-Drift
 
 [![CI](https://github.com/sENZ5hFx/plan-drift/actions/workflows/plan-drift.yml/badge.svg)](https://github.com/sENZ5hFx/plan-drift/actions/workflows/plan-drift.yml)
-[![License: BUSL-1.1](https://img.shields.io/badge/license-BUSL--1.1-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](https://github.com/sENZ5hFx/plan-drift/releases/latest)
+[![License: BUSL-1.1](https://img.shields.io/badge/license-BUSL--1.1-blue.svg)](https://github.com/sENZ5hFx/plan-drift/blob/main/LICENSE)
+[![Version](https://img.shields.io/badge/version-0.2.1-blue.svg)](https://github.com/sENZ5hFx/plan-drift/releases/latest)
 [![Plan-Drift enforced](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/sENZ5hFx/plan-drift/main/plan-drift-badge.json)](https://plandrift.haleybird-us.workers.dev/)
 
 **Your AI changed code you didn't approve. This catches it.**
 
 You approve a plan. Your AI builds. Somewhere in the build, files change that the plan never mentioned. A two-line fix turns into a 200-line rewrite. Review misses it because the change is long and you are tired. Plan-Drift checks the finished work against the plan you approved and tells you exactly where the build went further than you said. Your code stays on your machine the whole time.
 
-![Plan-Drift demo: a build that follows the plan passes; a build that rewrites a file and touches an unplanned file fails with four findings](demo.svg)
+![Plan-Drift demo: a build that follows the plan passes; a build that rewrites a file and touches an unplanned file fails with four findings](https://raw.githubusercontent.com/sENZ5hFx/plan-drift/main/demo.svg)
 
 Works with Cursor, Claude Code, Codex, Copilot, and humans. The checker reads git diffs. It never asks which tool wrote the code.
 
@@ -70,14 +70,14 @@ You should see a FAIL with four findings: an unplanned file, a budget breach (20
 
 ## Install it in your repo
 
-Start from the [v0.2.0 release ZIP](https://github.com/sENZ5hFx/plan-drift/releases/download/v0.2.0/plan-drift-0.2.0.zip) or install from the tagged GitHub source. PyPI is not published.
+Install from [PyPI](https://pypi.org/project/plan-drift/) (from v0.2.1), the pre-commit framework, or the tagged GitHub source. The package is the single checker file and has no dependencies.
 
 ### Route 1: pipx (recommended)
 
 pipx installs Python tools in isolation. Install pipx first if you lack it (`python3 -m pip install --user pipx`, then `python3 -m pipx ensurepath`, then open a new terminal). Then:
 
 ```bash
-pipx install "git+https://github.com/sENZ5hFx/plan-drift.git@v0.2.0"
+pipx install plan-drift
 cd /path/to/your/repo
 plan-drift init
 ```
@@ -88,7 +88,17 @@ plan-drift init
 
 ### Route 2: pre-commit
 
-The v0.2.0 tag does not contain the pre-commit framework manifest. Until a tagged release ships it, use the installer’s native Git hook or run the checker manually. For a first install with `--no-commit`, review and commit the scaffold, then rerun the installer to activate the hook.
+From v0.2.1 the repository ships a [pre-commit](https://pre-commit.com) hook manifest. Commit a plan first, then add to `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/sENZ5hFx/plan-drift
+    rev: v0.2.1
+    hooks:
+      - id: plan-drift
+```
+
+The hook runs `plan-drift --plan-auto --base HEAD --staged`: it checks the staged diff against the plan committed at `HEAD`. Not using the framework? The installer’s native Git hook does the same job. For a first install with `--no-commit`, review and commit the scaffold, then rerun the installer to activate the hook.
 
 ### Route 3: GitHub Action
 
@@ -106,7 +116,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: sENZ5hFx/plan-drift@v0.2.0
+      - uses: sENZ5hFx/plan-drift@v0.2.1
         with:
           plan: auto
           comment: true
@@ -208,7 +218,7 @@ File classes decide which measurements apply. Scope applies to every file, every
 | `binary` | Git binary detection | `BINARY` error | — |
 | `large` | Over the size cap (default 2 MiB) | Byte budget required | — |
 
-Class resolution order: per-file `class` in the manifest, then manifest `classes` glob rules, then the built-in table, then `code`. Manifests come in three equivalent forms: a `plan-manifest` JSON block, YAML front-matter, or a standalone `plan-drift.json`. Full format: [docs/manifest-guide.md](docs/manifest-guide.md).
+Class resolution order: per-file `class` in the manifest, then manifest `classes` glob rules, then the built-in table, then `code`. Manifests come in three equivalent forms: a `plan-manifest` JSON block, YAML front-matter, or a standalone `plan-drift.json`. Full format: [docs/manifest-guide.md](https://github.com/sENZ5hFx/plan-drift/blob/main/docs/manifest-guide.md).
 
 ## Pull-request verdicts
 
@@ -232,9 +242,9 @@ The badge JSON looks like:
 
 ## Prepare a repair candidate
 
-The separate [repair runner](repair_candidate.py) applies a supplied code fix or
+The separate [repair runner](https://github.com/sENZ5hFx/plan-drift/blob/main/repair_candidate.py) applies a supplied code fix or
 generates an exact npm dependency upgrade in a disposable clone. Commit a plan
-first (see [the design](plans/repair-candidates.plan.md)), then run:
+first (see [the design](https://github.com/sENZ5hFx/plan-drift/blob/main/plans/repair-candidates.plan.md)), then run:
 
 ```bash
 python3 repair_candidate.py --repo APP --base FULL_COMMIT_SHA \
@@ -256,7 +266,7 @@ candidate before promoting it.
 
 ## Run a batch
 
-Use a JSON list for work you want to run together. Start with the [editable example](examples/repair-batch.json):
+Use a JSON list for work you want to run together. Start with the [editable example](https://github.com/sENZ5hFx/plan-drift/blob/main/examples/repair-batch.json):
 
 ```bash
 python3 repair_batch.py examples/repair-batch.json \
@@ -280,11 +290,11 @@ A code job uses a workspace-relative repo/path, an exact base, and a plan alread
 committed at that base. A replacement needs one exact match; ambiguity never enlarges
 the permission. Candidate creation does not run tests, publish, sign, or change a branch.
 
-For a local merge, [promote the exact commit with independent signed evidence](docs/promotion.md).
+For a local merge, [promote the exact commit with independent signed evidence](https://github.com/sENZ5hFx/plan-drift/blob/main/docs/promotion.md).
 Preview is the default; apply is an explicit local fast-forward. There is no hosted
 scheduler or automatic GitHub merge. Idea drafts are starting points, not novelty claims.
 
-See [outcome-first jobs](docs/authoring.md) for examples and supported boundaries.
+See [outcome-first jobs](https://github.com/sENZ5hFx/plan-drift/blob/main/docs/authoring.md) for examples and supported boundaries.
 
 ## Fleet: install and repair across repos
 
@@ -328,7 +338,7 @@ Plan-Drift measures scope and size, not meaning. A two-line change can still bre
 
 ## Founding beta
 
-Plan-Drift 0.2.0 is a founding beta: **$49/mo per team** (up to 10 developers, unlimited repos), price locked for 12 months, 14-day free trial, 30-day money-back guarantee. **Free for individuals, solo builders, and public open-source repositories**, permanently: the full package, not a stripped edition. Production team use is covered by the founding plan, which includes the commercial license. Details: [plandrift.haleybird-us.workers.dev](https://plandrift.haleybird-us.workers.dev/#pricing).
+Plan-Drift 0.2.1 is a founding beta: **$49/mo per team** (up to 10 developers, unlimited repos), price locked for 12 months, 14-day free trial, 30-day money-back guarantee. **Free for individuals, solo builders, and public open-source repositories**, permanently: the full package, not a stripped edition. Production team use is covered by the founding plan, which includes the commercial license. Details: [plandrift.haleybird-us.workers.dev](https://plandrift.haleybird-us.workers.dev/#pricing).
 
 ## FAQ
 
@@ -344,7 +354,7 @@ Plan-Drift 0.2.0 is a founding beta: **$49/mo per team** (up to 10 developers, u
 
 ## License
 
-Business Source License 1.1 (see [LICENSE](LICENSE)), in plain words: the code is public and you can read every line. Use it free, including in production, if you are an individual or solo builder working on repositories you personally control, or for a public open-source repository. Production use by a team, company, or organization requires a commercial license (included in the founding plan). On 2030-12-02, four years after launch, this version converts to the Apache License, Version 2.0 and becomes fully open source. BUSL-1.1 is not an open-source license today; the full text is in LICENSE.
+Business Source License 1.1 (see [LICENSE](https://github.com/sENZ5hFx/plan-drift/blob/main/LICENSE)), in plain words: the code is public and you can read every line. Use it free, including in production, if you are an individual or solo builder working on repositories you personally control, or for a public open-source repository. Production use by a team, company, or organization requires a commercial license (included in the founding plan). On 2030-12-02, four years after launch, this version converts to the Apache License, Version 2.0 and becomes fully open source. BUSL-1.1 is not an open-source license today; the full text is in LICENSE.
 
 ## Provenance
 
