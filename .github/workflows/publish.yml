@@ -1,0 +1,120 @@
+name: Publish to PyPI
+# Builds the sdist and wheel for a version tag and uploads them with
+# PyPI trusted publishing (OIDC). No API token or secret is stored in
+# this repository: PyPI trusts this workflow file in this repository
+# running in the `pypi` environment.
+#
+# One-time setup (repository owner):
+#   PyPI > Your projects (or "Publishing" for a new project) > add a
+#   trusted publisher: owner sENZ5hFx, repository plan-drift,
+#   workflow publish.yml, environment pypi.
+#   GitHub > Settings > Environments > create `pypi` (optionally
+#   require a reviewer and restrict it to tags matching v*).
+#
+# Release: push a tag vX.Y.Z on the merged commit. The build job
+# refuses to continue unless the tag matches pyproject.toml, VERSION,
+# plan_drift.VERSION and the newest CHANGELOG.md heading.
+#
+# Dry run: run this workflow manually ("Run workflow") to upload the
+# same build to TestPyPI instead; that needs a matching trusted
+# publisher on test.pypi.org with environment `testpypi`.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build and verify distributions
+    runs-on: ubuntu-latest
+    steps:
+      # Same exact-commit checkout as release-checks.yml: this
+      # repository may use SHA-256 object IDs, which actions/checkout
+      # does not handle.
+      - name: Check out the exact event commit
+        shell: bash
+        run: |
+          if [[ "$GITHUB_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            format=sha256
+          elif [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            format=sha1
+          else
+            echo "Unsupported commit object ID" >&2
+            exit 1
+          fi
+          git init --object-format="$format"
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "+$GITHUB_REF:refs/plan-drift/event"
+          test "$(git rev-parse 'refs/plan-drift/event^{commit}')" = "$GITHUB_SHA"
+          git checkout --detach "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build tools
+        run: python -m pip install build==1.6.1 twine==7.0.0 ruff==0.17.6 pre-commit==4.6.0
+      - name: Check the tag matches every version marker
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python scripts/check_release_version.py --tag "$GITHUB_REF"
+      - name: Check version markers agree
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: python scripts/check_release_version.py
+      - name: Lint
+        run: ruff check .
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Check distribution metadata
+        run: python -m twine check --strict dist/*
+      - name: Smoke-test the built wheel
+        shell: bash
+        run: |
+          python -m venv /tmp/wheel-env
+          /tmp/wheel-env/bin/python -m pip install --no-index dist/*.whl
+          test "$(/tmp/wheel-env/bin/plan-drift --version)" = "plan-drift $(cat VERSION)"
+          /tmp/wheel-env/bin/plan-drift --help >/dev/null
+          python -m pre_commit validate-manifest .pre-commit-hooks.yaml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish-pypi:
+    name: Publish to PyPI
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/plan-drift/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-testpypi:
+    name: Publish to TestPyPI (manual dry run)
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/plan-drift/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
