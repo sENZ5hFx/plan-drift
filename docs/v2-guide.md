@@ -35,7 +35,7 @@ python3 plan_drift.py init
 ```
 
 No `plan_drift.py` yet? Copy that one file into your repo root
-first, or install it: `pipx install "git+https://github.com/sENZ5hFx/plan-drift.git@v0.2.0"`. Then `init`
+first, or install it: `pipx install plan-drift`. Then `init`
 explains itself. It creates a starter plan, a commit hook, and a CI
 workflow, and prints your next steps. It never overwrites a file
 that already exists with different content.
@@ -291,7 +291,7 @@ steps:
   - uses: actions/checkout@v4
     with:
       fetch-depth: 0
-  - uses: sENZ5hFx/plan-drift@v0.2.0
+  - uses: sENZ5hFx/plan-drift@v0.2.1
     with:
       plan: auto
 ```
@@ -315,11 +315,20 @@ every finding.
 report as an artifact. `ci/plan-drift.sh` runs anywhere with git
 and Python; settings come from environment variables.
 
-**pre-commit framework.** The published v0.2.0 tag does not include a
-framework hook manifest. Run `plan-drift --plan-auto --base HEAD --staged`
-after committing a plan, or use the native Git hook if you do not use
-the framework. Only pin a framework hook to a published tag that
-includes `.pre-commit-hooks.yaml`.
+**pre-commit framework.** From v0.2.1 the repository ships
+`.pre-commit-hooks.yaml`. After committing a plan, add:
+
+```yaml
+repos:
+  - repo: https://github.com/sENZ5hFx/plan-drift
+    rev: v0.2.1
+    hooks:
+      - id: plan-drift
+```
+
+The hook runs `plan-drift --plan-auto --base HEAD --staged`. Pin
+`rev` to v0.2.1 or later; v0.2.0 and earlier tags have no manifest.
+Use the native Git hook if you do not use the framework.
 
 **VS Code.** Add a task so the check is one keystroke away. In
 `.vscode/tasks.json`:

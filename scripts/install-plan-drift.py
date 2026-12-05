@@ -390,16 +390,16 @@ pattern can carry its own `max_lines`/`max_bytes` cap.
 
 ## CI
 
-- GitHub Action: `sENZ5hFx/plan-drift@v0.2.0` posts one sticky PR
+- GitHub Action: `sENZ5hFx/plan-drift@v0.2.1` posts one sticky PR
   comment, inline annotations, and a job summary. Templates live in
   `ci/` in the plan-drift repo (GitHub, GitLab, CircleCI, generic).
   The gate is pinned to the base commit; a deleted plan fails.
-- pre-commit framework: v0.2.0 does not include a framework hook manifest.
-  Use the manual command above if your project already uses the framework.
+- pre-commit framework: add the `plan-drift` hook from
+  `https://github.com/sENZ5hFx/plan-drift` at `rev: v0.2.1` (or later;
+  earlier tags have no hook manifest) to `.pre-commit-config.yaml`.
   Otherwise the native Git hook can enforce the committed plan. For a
   first install with `--no-commit`, commit the scaffold, then rerun the
-  installer to activate the hook. Use a published tag with the framework
-  manifest before configuring a remote Plan-Drift hook.
+  installer to activate the hook.
 
 Full guide: docs/v2-guide.md in the plan-drift repo.
 """
@@ -785,8 +785,9 @@ def install_repo(
 
     if hook_note == "framework":
         hook_note = (
-            "pre-commit framework detected; use the manual check until a "
-            "published tag includes the hook manifest (see plans/plan-drift-v2.md)"
+            "pre-commit framework detected; add the plan-drift hook "
+            "(rev v0.2.1 or later) to .pre-commit-config.yaml "
+            "(see plans/plan-drift-v2.md)"
         )
     hook_verified = hook_note in ("installed", "ok")
     status = "installed" if hook_verified else "installed-no-hook"
