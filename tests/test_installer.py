@@ -175,5 +175,55 @@ class InstallerTests(unittest.TestCase):
         self.assertNotIn("# local tweak", checker.read_text(encoding="utf-8"))
 
 
+    def test_legacy_generated_guides_refresh_only_without_commit(self):
+        import hashlib
+
+        legacy_guides = (
+            ("# Plan-Drift v2 in this repo\n\nThis checks that AI-made changes stayed inside the approved plan.\n\nApprovals take effect when committed: the checker reads the\nmanifest from the base commit, and a diff that changes the plan\nand code together fails with PLAN_TAMPERED. Commit plan changes\nseparately, before the build they govern.\n\n## File classes\n\nThe checker treats file kinds differently. Scope (the file must be\nin the plan) applies to every file. Budgets and the rewrite limit\ndepend on the class:\n\n- `code`: budget and rewrite limit (the v0.1 behavior).\n- `docs`, `config`, `data`, `infra`: budget only, no rewrite limit.\n- `generated` (lockfiles, snapshots, minified files): no budget\n  unless the plan sets one; the change is reported as a warning so\n  it stays visible.\n- `binary` and `large`: reported as errors unless the plan declares\n  them (`allow_binary` with `max_changed_bytes` for binaries,\n  `class: large` with `max_bytes` for large files).\n\nOverride one file with `\"class\"` in its edit, or a glob with\n`\"classes\"`. Globs are path-aware: `*` never crosses `/`, so use\n`**/*.md` for any depth. Presets: `micro`, `standard` (this repo),\n`monorepo`, `regulated` (warnings fail; the plan may not change\ninside the diff it governs). Renames can be declared with `moves`\n(a content-delta budget instead of delete-plus-add counting).\nNew files need an overall total budget, and each new-files\npattern can carry its own `max_lines`/`max_bytes` cap.\n\n## Commands\n\n- Check: `python3 plan_drift.py --plan plans/current.plan.md`\n- Propose a revised plan: `plan-drift revise --write` (review, then commit)\n- History report: `plan-drift report`\n- Badge JSON: `plan-drift badge --out plan-drift-badge.json`\n\n## CI\n\n- GitHub Action: `sENZ5hFx/plan-drift@v0.2.0` posts one sticky PR\n  comment, inline annotations, and a job summary. Templates live in\n  `ci/` in the plan-drift repo (GitHub, GitLab, CircleCI, generic).\n  The gate is pinned to the base commit; a deleted plan fails.\n- pre-commit framework: add the hook instead of the raw git hook:\n\n      - repo: https://github.com/sENZ5hFx/plan-drift\n        rev: v0.2.0\n        hooks:\n          - id: plan-drift\n\nFull guide: docs/v2-guide.md in the plan-drift repo.\n", "ef34106f9b16c490b58ab82976b647f19d410af5faf02dc260be6bb49f48d208"),
+            ("# Plan-Drift v2 in this repo\n\nThis checks that AI-made changes stayed inside the approved plan.\n\nApprovals take effect when committed: the checker reads the\nmanifest from the base commit, and a diff that changes the plan\nand code together fails with PLAN_TAMPERED. Commit plan changes\nseparately, before the build they govern.\n\n## File classes\n\nThe checker treats file kinds differently. Scope (the file must be\nin the plan) applies to every file. Budgets and the rewrite limit\ndepend on the class:\n\n- `code`: budget and rewrite limit (the v0.1 behavior).\n- `docs`, `config`, `data`, `infra`: budget only, no rewrite limit.\n- `generated` (lockfiles, snapshots, minified files): no budget\n  unless the plan sets one; the change is reported as a warning so\n  it stays visible.\n- `binary` and `large`: reported as errors unless the plan declares\n  them (`allow_binary` with `max_changed_bytes` for binaries,\n  `class: large` with `max_bytes` for large files).\n\nOverride one file with `\"class\"` in its edit, or a glob with\n`\"classes\"`. Globs are path-aware: `*` never crosses `/`, so use\n`**/*.md` for any depth. Presets: `micro`, `standard` (this repo),\n`monorepo`, `regulated` (warnings fail; the plan may not change\ninside the diff it governs). Renames can be declared with `moves`\n(a content-delta budget instead of delete-plus-add counting).\nNew files need an overall total budget, and each new-files\npattern can carry its own `max_lines`/`max_bytes` cap.\n\n## Commands\n\n- Check: `python3 plan_drift.py --plan plans/current.plan.md`\n- Propose a revised plan: `plan-drift revise --write` (review, then commit)\n- History report: `plan-drift report`\n- Badge JSON: `plan-drift badge --out plan-drift-badge.json`\n\n## CI\n\n- GitHub Action: `sENZ5hFx/plan-drift@v0.2.0` posts one sticky PR\n  comment, inline annotations, and a job summary. Templates live in\n  `ci/` in the plan-drift repo (GitHub, GitLab, CircleCI, generic).\n  The gate is pinned to the base commit; a deleted plan fails.\n- pre-commit framework: v0.2.0 does not include a framework hook manifest.\n  Use the manual command above if your project already uses the framework.\n  Otherwise the native Git hook can enforce the committed plan. For a\n  first install with `--no-commit`, commit the scaffold, then rerun the\n  installer to activate the hook. Use a published tag with the framework\n  manifest before configuring a remote Plan-Drift hook.\n\nFull guide: docs/v2-guide.md in the plan-drift repo.\n", "06978772c5d4f09a2edef2f1eb6ac24b4a664d880403ef614c0fcd4ceafb9cc1"),
+        )
+        self.install()
+        guide = self.repo / "plans/plan-drift-v2.md"
+        plan = self.repo / "plans/current.plan.md"
+        expected = guide.read_bytes()
+        self.approve_fixture_maintenance("plans/plan-drift-v2.md", "patch")
+        approved = plan.read_bytes()
+        for legacy, digest in legacy_guides:
+            with self.subTest(digest=digest):
+                self.assertEqual(hashlib.sha256(legacy.encode()).hexdigest(), digest)
+                guide.write_bytes(legacy.encode())
+                self._git("add", "--", "plans/plan-drift-v2.md")
+                self._git("commit", "-qm", "fixture: legacy generated guide")
+                head = self._git("rev-parse", "HEAD").stdout.strip()
+                for options in (("--refresh",), ("--no-commit",)):
+                    refused = self.install(*options)
+                    self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
+                    self.assertIn("conflict", refused.stdout)
+                    self.assertEqual(guide.read_bytes(), legacy.encode())
+                refreshed = self.install("--refresh", "--no-commit")
+                self.assertIn(refreshed.returncode, (0, 1), refreshed.stdout + refreshed.stderr)
+                self.assertEqual(guide.read_bytes(), expected)
+                self.assertEqual(plan.read_bytes(), approved)
+                self.assertEqual(self._git("rev-parse", "HEAD").stdout.strip(), head)
+                self._git("add", "--", "plans/plan-drift-v2.md")
+                self._git("commit", "-qm", "approved guide refresh")
+
+    def test_legacy_guide_customization_preserved(self):
+        self.install()
+        guide = self.repo / "plans/plan-drift-v2.md"
+        customized = "# Plan-Drift v2 in this repo\n\nThis checks that AI-made changes stayed inside the approved plan.\n\nApprovals take effect when committed: the checker reads the\nmanifest from the base commit, and a diff that changes the plan\nand code together fails with PLAN_TAMPERED. Commit plan changes\nseparately, before the build they govern.\n\n## File classes\n\nThe checker treats file kinds differently. Scope (the file must be\nin the plan) applies to every file. Budgets and the rewrite limit\ndepend on the class:\n\n- `code`: budget and rewrite limit (the v0.1 behavior).\n- `docs`, `config`, `data`, `infra`: budget only, no rewrite limit.\n- `generated` (lockfiles, snapshots, minified files): no budget\n  unless the plan sets one; the change is reported as a warning so\n  it stays visible.\n- `binary` and `large`: reported as errors unless the plan declares\n  them (`allow_binary` with `max_changed_bytes` for binaries,\n  `class: large` with `max_bytes` for large files).\n\nOverride one file with `\"class\"` in its edit, or a glob with\n`\"classes\"`. Globs are path-aware: `*` never crosses `/`, so use\n`**/*.md` for any depth. Presets: `micro`, `standard` (this repo),\n`monorepo`, `regulated` (warnings fail; the plan may not change\ninside the diff it governs). Renames can be declared with `moves`\n(a content-delta budget instead of delete-plus-add counting).\nNew files need an overall total budget, and each new-files\npattern can carry its own `max_lines`/`max_bytes` cap.\n\n## Commands\n\n- Check: `python3 plan_drift.py --plan plans/current.plan.md`\n- Propose a revised plan: `plan-drift revise --write` (review, then commit)\n- History report: `plan-drift report`\n- Badge JSON: `plan-drift badge --out plan-drift-badge.json`\n\n## CI\n\n- GitHub Action: `sENZ5hFx/plan-drift@v0.2.0` posts one sticky PR\n  comment, inline annotations, and a job summary. Templates live in\n  `ci/` in the plan-drift repo (GitHub, GitLab, CircleCI, generic).\n  The gate is pinned to the base commit; a deleted plan fails.\n- pre-commit framework: add the hook instead of the raw git hook:\n\n      - repo: https://github.com/sENZ5hFx/plan-drift\n        rev: v0.2.0\n        hooks:\n          - id: plan-drift\n\nFull guide: docs/v2-guide.md in the plan-drift repo.\n".encode() + b"\n# My customized instructions\n"
+        self.approve_fixture_maintenance("plans/plan-drift-v2.md", "patch")
+        guide.write_bytes(customized)
+        self._git("add", "--", "plans/plan-drift-v2.md")
+        self._git("commit", "-qm", "fixture: customized legacy guide")
+        before = self._git("rev-parse", "HEAD").stdout.strip()
+        refused = self.install("--refresh", "--no-commit")
+        self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
+        self.assertIn("conflict", refused.stdout)
+        self.assertEqual(guide.read_bytes(), customized)
+        self.assertEqual(self._git("rev-parse", "HEAD").stdout.strip(), before)
+        self.assertEqual(self._git("status", "--porcelain").stdout, "")
+
+
 if __name__ == "__main__":
     unittest.main()

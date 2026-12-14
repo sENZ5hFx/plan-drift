@@ -73,6 +73,11 @@ INSTALL_TARGETS = {
     "plans/current.plan.md",
 }
 HOOK_NAMES = ("pre-commit", "pre-merge-commit")
+# Exact CRLF-normalized generated guides from v0.2.0 and pre-release main.
+LEGACY_V2_GUIDE_SHA256 = frozenset({
+    "ef34106f9b16c490b58ab82976b647f19d410af5faf02dc260be6bb49f48d208",
+    "06978772c5d4f09a2edef2f1eb6ac24b4a664d880403ef614c0fcd4ceafb9cc1",
+})
 
 
 def run_git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -614,15 +619,23 @@ def install_repo(
         )
         return result
 
-    # Conflict rule: never overwrite a differing file (checker under
-    # --refresh excepted). CRLF-normalized comparison.
+    # Refresh may replace the checker. An exact legacy generated guide
+    # can only be prepared without a commit, so its normal approval hook
+    # is not bypassed by the installer commit path. Custom guides fail closed.
+    legacy_guide = repo / "plans" / "plan-drift-v2.md"
+    guide_refresh = None
     conflicts = []
     for target, content in planned.items():
         if not target.exists():
             continue
         if target == existing_checker and refresh:
             continue
-        if _norm_bytes(target.read_bytes()) != _norm_bytes(content):
+        existing = target.read_bytes()
+        if _norm_bytes(existing) != _norm_bytes(content):
+            if (target == legacy_guide and refresh and not commit
+                    and hashlib.sha256(_norm_bytes(existing)).hexdigest() in LEGACY_V2_GUIDE_SHA256):
+                guide_refresh = existing
+                continue
             conflicts.append(str(target.relative_to(repo)))
     if conflicts:
         result.update(status="conflict", detail=f"existing files differ from installer output and would be overwritten: {', '.join(conflicts)}")
@@ -687,6 +700,9 @@ def install_repo(
     hooks_written: list[Path] = []
     try:
         for target, content in planned.items():
+            if target == legacy_guide and guide_refresh is not None:
+                if not target.is_file() or target.is_symlink() or target.read_bytes() != guide_refresh:
+                    raise RuntimeError("legacy guide changed after preflight; refresh refused")
             if target.exists() and _norm_bytes(target.read_bytes()) == _norm_bytes(content):
                 continue
             if target.exists():
@@ -870,7 +886,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--commit", action="store_true", default=True, help="commit the install locally (default)")
     parser.add_argument("--no-commit", dest="commit", action="store_false", help="install files without committing")
     parser.add_argument("--dry-run", action="store_true", help="report what would happen, change nothing")
-    parser.add_argument("--refresh", action="store_true", help="re-copy the checker when it exists and differs (explicit installs only)")
+    parser.add_argument("--refresh", action="store_true", help="refresh the checker; with --no-commit, also prepare exact legacy v2 guides for review (explicit installs only)")
     parser.add_argument("--allow-dirty-staged", action="store_true", help="explicit installs only: stage+commit ONLY install files into a dirty tree (never with --scan)")
     parser.add_argument("--json", action="store_true", help="print results as JSON")
     parser.add_argument("--registry", default=None, help="registry JSON path (default: <source>/rollout-registry.json)")
