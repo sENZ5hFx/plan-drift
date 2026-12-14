@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.2.1 — PyPI and pre-commit release (2026-12-05)
+
+A packaging and install release. No change to what the checker
+measures or how it decides.
+
+Install:
+- Published on PyPI as `plan-drift`: `pipx install plan-drift`.
+  Releases are built and uploaded by `.github/workflows/publish.yml`
+  with PyPI trusted publishing (OIDC); no API token lives in the repo.
+  The workflow refuses to publish unless the tag, `pyproject.toml`,
+  `VERSION`, `plan_drift.VERSION` and this changelog agree.
+- First tag that ships `.pre-commit-hooks.yaml`: pin
+  `rev: v0.2.1` to use the `plan-drift` hook from the pre-commit
+  framework. README, guide and installer notes now say so instead of
+  pointing at the manual workaround.
+- `plan-drift --version`.
+- PyPI page renders the README (absolute links and demo image) and
+  carries the SPDX license expression `BUSL-1.1` plus LICENSE.
+
+Fixes (merged after the v0.2.0 tag, first released here):
+- Release installs work again: the unavailable framework install pin
+  is gone, native hook activation is proven in an isolated repo, and
+  wheel + pre-commit installation is exercised by `ci/release-smoke.sh`.
+- CI checks out the exact event commit in the repository's object
+  format; cloned submodule test fixtures get their own Git identity.
+- `die()` is annotated `NoReturn` (was an undefined name); CI now runs
+  `ruff check .` on ruff's default correctness rules.
+
 ## 0.2.0 — universal coverage (2026-12-02)
 
 Your AI changed code you didn't approve. This catches it — now on

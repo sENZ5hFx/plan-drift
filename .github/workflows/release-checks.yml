@@ -38,7 +38,11 @@ jobs:
         with:
           node-version: '22'
       - name: Install test tools
-        run: python -m pip install pytest==9.2.0 pre-commit==4.6.0
+        run: python -m pip install pytest==9.2.0 pre-commit==4.6.0 ruff==0.17.6
+      - name: Lint
+        run: ruff check .
+      - name: Check release version markers agree
+        run: python scripts/check_release_version.py
       - name: Seed the offline npm test fixture
         env:
           PLAN_DRIFT_TEST_NPM_CACHE: ${{ runner.temp }}/plan-drift-npm-fixture

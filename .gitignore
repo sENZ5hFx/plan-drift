@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 runs.csv
 plan-drift-registry.json
+build/
+dist/
+*.egg-info/

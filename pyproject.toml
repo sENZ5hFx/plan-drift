@@ -1,34 +1,52 @@
 # Plan-Drift packaging. One module, one console script.
-# Install from the published GitHub tag or a locally built wheel.
+# Published to PyPI as `plan-drift` (from v0.2.1) by
+# .github/workflows/publish.yml using PyPI trusted publishing.
 # The GitHub Action and CI poster ship in the repo (action.yml,
 # scripts/pr_comment.py); the pip package is the checker alone,
 # so the installed tool stays a single readable file.
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "plan-drift"
-version = "0.2.0"
+version = "0.2.1"
 description = "Check AI agent diffs against the approved plan: scope, line budgets, rewrite limits. Deterministic, no model calls."
+readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "BUSL-1.1" }
+license = "BUSL-1.1"
+license-files = ["LICENSE"]
 authors = [{ name = "Haley Bird" }]
-keywords = ["plan-drift", "ai-agents", "code-review", "ci", "git"]
+keywords = ["plan-drift", "ai-agents", "code-review", "ci", "git", "pre-commit"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",
   "Intended Audience :: Developers",
   "Topic :: Software Development :: Quality Assurance",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
 ]
 
 [project.urls]
 Homepage = "https://github.com/sENZ5hFx/plan-drift"
 Documentation = "https://github.com/sENZ5hFx/plan-drift/blob/main/docs/v2-guide.md"
+Changelog = "https://github.com/sENZ5hFx/plan-drift/blob/main/CHANGELOG.md"
+Issues = "https://github.com/sENZ5hFx/plan-drift/issues"
 
 [project.scripts]
 plan-drift = "plan_drift:main"
 
 [tool.setuptools]
 py-modules = ["plan_drift"]
+
+# Lint gate used by CI (`ruff check .`): ruff's default correctness
+# rules (pyflakes + the E4/E7/E9 pycodestyle subset).
+[tool.ruff]
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
