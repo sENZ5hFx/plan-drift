@@ -49,3 +49,8 @@ def test_pre_commit_manifest_uses_console_script():
     assert "language: python" in manifest
     assert "entry: plan-drift " in manifest
     assert 'plan-drift = "plan_drift:main"' in pyproject
+
+
+def test_manual_publish_is_testpypi_only():
+    workflow = (ROOT / '.github/workflows/publish.yml').read_text()
+    assert "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')" in workflow
