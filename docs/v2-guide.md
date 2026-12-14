@@ -40,7 +40,7 @@ explains itself. It creates a starter plan, a commit hook, and a CI
 workflow, and prints your next steps. It never overwrites a file
 that already exists with different content.
 
-For a v0.2.0 installer `--refresh` conflict on `plans/plan-drift-v2.md`, compare with the exact v0.2.0 generated guide; back up only an unmodified guide outside the repo, commit its removal, then rerun refresh from the clean tree. If customized, preserve it and reconcile manually; never overwrite the active plan.
+For a v0.2.0 installer `--refresh` conflict on `plans/plan-drift-v2.md`, compare with the exact v0.2.0 generated guide; back up only an unmodified guide outside the repo. Before removal, review and separately commit an active plan authorizing that file's deletion (`strategy: delete` with sufficient budget) if not already permitted. Commit the removal under that plan, then rerun refresh from the clean tree. If customized, preserve it and reconcile manually; never bypass the hook or overwrite the active plan.
 
 Then:
 
